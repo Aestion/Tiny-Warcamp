@@ -1,0 +1,16 @@
+# macOS junk (from the art pack zip)
+.DS_Store
+**/.DS_Store
+__MACOSX/
+**/__MACOSX/
+
+# Editor / OS
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Build / deps (reserved for future code)
+node_modules/
+dist/
+build/
