@@ -63,3 +63,28 @@ static func find_taunt_target(candidates: Array, pos: Vector2):
 			best_id = sid
 	return best
 
+
+# 穿透：返回 from->to 射线 width 范围内存活敌方，按距 from 距离->spawn_id 排序。
+static func pierce_targets(targets: Array, from: Vector2, to: Vector2, width: float) -> Array:
+	var half := width * 0.5
+	var scored := []
+	for t in targets:
+		if t == null or not is_instance_valid(t) or bool(t.get("is_dead")):
+			continue
+		if _point_to_segment_distance(t.global_position, from, to) <= half:
+			scored.append([from.distance_to(t.global_position), int(t.get("spawn_id")), t])
+	scored.sort_custom(func(a, b): return a[0] < b[0] - 0.001 or (absf(a[0] - b[0]) <= 0.001 and a[1] < b[1]))
+	var hits := []
+	for entry in scored:
+		hits.append(entry[2])
+	return hits
+
+
+static func _point_to_segment_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var len_sq := ab.length_squared()
+	if len_sq <= 0.0001:
+		return p.distance_to(a)
+	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+

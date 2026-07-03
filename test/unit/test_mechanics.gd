@@ -115,3 +115,20 @@ func test_sword_guard_has_on_kill_reset() -> void:
 	var m: Dictionary = GameDB.def_for("sword_guard")["mechanics"]
 	assert_true(m.has("on_kill_reset_cooldown"))
 	assert_true(bool(m["on_kill_reset_cooldown"]))
+
+func test_pierce_targets_on_line() -> void:
+	var from := Vector2(0, 0)
+	var to := Vector2(200, 0)
+	var on1 := _make(Vector2(50, 0), 1, 100)
+	var on2 := _make(Vector2(150, 5), 1, 100)
+	var off := _make(Vector2(100, 30), 1, 100)
+	var dead := _make(Vector2(80, 0), 1, 100)
+	dead.is_dead = true
+	var hits = Mechanics.pierce_targets([on1, on2, off, dead], from, to, 24.0)
+	assert_eq(hits.size(), 2)
+	assert_eq(hits[0], on1)
+	assert_eq(hits[1], on2)
+
+func test_marksman_has_pierce_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("marksman")["mechanics"]
+	assert_eq(float(m["pierce"]["width"]), 24.0)
