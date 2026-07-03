@@ -11,9 +11,11 @@ var hp: int
 var is_dead := false
 var actor_texture: Texture2D
 var spawn_id := 0
+var shield: int = 0
+var damage_reduction: float = 0.0
 
-@onready var sprite: Sprite2D = $Sprite2D
-@onready var health_bar: HealthBar = $HealthBar
+@onready var sprite: Sprite2D = get_node_or_null("Sprite2D")
+@onready var health_bar: HealthBar = get_node_or_null("HealthBar")
 
 func _ready() -> void:
 	hp = max_hp
@@ -39,10 +41,14 @@ func setup(actor_team: int, actor_max_hp: int, texture: Texture2D) -> void:
 func take_damage(amount: int) -> void:
 	if is_dead:
 		return
-	hp = max(hp - amount, 0)
+	var reduced := int(round(float(amount) * (1.0 - damage_reduction)))
+	var absorbed := mini(reduced, shield)
+	shield -= absorbed
+	var remaining := reduced - absorbed
+	hp = max(hp - remaining, 0)
 	_update_health_bar()
 	_flash_hit()
-	_spawn_damage_number(amount)
+	_spawn_damage_number(remaining)
 	if hp <= 0:
 		die()
 
