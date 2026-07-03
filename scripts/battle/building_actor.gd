@@ -54,7 +54,10 @@ func _physics_process(delta: float) -> void:
 		heal_timer = maxf(heal_timer - delta, 0.0)
 		if heal_timer <= 0.0:
 			heal_timer = float(data.cooldown)
-			battle_scene.heal_ally_near(self, float(data.range), int(data.heal))
+			if data.get("mechanics", {}).has("group_heal") and battle_scene.has_method("allies_for"):
+				Mechanics.heal_allies_in_range(battle_scene.allies_for(self), global_position, float(data.range), int(data.heal))
+			else:
+				battle_scene.heal_ally_near(self, float(data.range), int(data.heal))
 			_spawn_status_text("+heal", Color(0.55, 1.0, 0.62))
 
 func _draw_attack_debug(target_position: Vector2) -> void:

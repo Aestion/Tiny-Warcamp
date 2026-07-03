@@ -175,3 +175,7 @@ func test_select_multishot_targets_picks_nearest_n() -> void:
 func test_arrow_tower_has_multishot_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("arrow_tower")["mechanics"]
 	assert_eq(int(m["multishot"]["targets"]), 2)
+
+func test_great_monastery_has_group_heal_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("great_monastery")["mechanics"]
+	assert_true(m.has("group_heal"))
