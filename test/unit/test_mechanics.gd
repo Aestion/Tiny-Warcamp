@@ -35,3 +35,13 @@ func test_pawn_ii_has_splash_mechanic() -> void:
 	var m: Dictionary = def["mechanics"]
 	assert_true(m.has("on_death"))
 	assert_eq(str(m["on_death"]["type"]), "splash")
+
+func test_apply_shield_capped() -> void:
+	var a := _make(Vector2.ZERO, 0, 100)
+	Mechanics.apply_shield(a, 50)
+	assert_eq(a.shield, 30)
+
+func test_monk_ii_has_heal_shield_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("monk_ii")["mechanics"]
+	assert_true(m.has("heal_shield"))
+	assert_eq(float(m["heal_shield"]["ratio"]), 0.5)

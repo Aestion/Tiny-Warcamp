@@ -225,6 +225,9 @@ func _try_heal(target_node) -> void:
 		_set_anim_state("heal", 0.35)
 		var target_position: Vector2 = target_node.global_position
 		target_node.receive_heal(heal_amount)
+		var hs = mechanics.get("heal_shield", {})
+		if not hs.is_empty():
+			Mechanics.apply_shield(target_node, int(round(float(heal_amount) * float(hs.get("ratio", 0.0)))))
 		_spawn_heal_number(heal_amount)
 		_draw_heal_debug(target_position)
 
