@@ -9,7 +9,6 @@ var attack_cooldown := 1.0
 var attack_timer := 0.0
 var retarget_timer := 0.0
 var target_id := 0
-var battle_scene: Node
 var is_temporary := false
 var role := "pawn"
 var heal_amount := 0

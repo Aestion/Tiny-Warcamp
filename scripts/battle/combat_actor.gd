@@ -13,6 +13,13 @@ var actor_texture: Texture2D
 var spawn_id := 0
 var shield: int = 0
 var damage_reduction: float = 0.0
+var stun_timer: float = 0.0
+var _knockback_vel: Vector2 = Vector2.ZERO
+var _knockback_time: float = 0.0
+var _attack_count: int = 0
+var _charged: bool = false
+var battle_scene: Node = null
+const SHIELD_CAP_RATIO := 0.3
 
 @onready var sprite: Sprite2D = get_node_or_null("Sprite2D")
 @onready var health_bar: HealthBar = get_node_or_null("HealthBar")
@@ -57,6 +64,37 @@ func receive_heal(amount: int) -> void:
 		return
 	hp = min(hp + amount, max_hp)
 	_update_health_bar()
+
+func apply_stun(duration: float) -> void:
+	if is_dead:
+		return
+	stun_timer = maxf(stun_timer, duration)
+
+func apply_knockback(dir_dist: Vector2, duration: float) -> void:
+	if is_dead or duration <= 0.0:
+		return
+	_knockback_vel = dir_dist / duration
+	_knockback_time = duration
+
+func apply_shield(amount: int) -> void:
+	if is_dead:
+		return
+	shield = mini(shield + amount, int(max_hp * SHIELD_CAP_RATIO))
+
+func is_stunned() -> bool:
+	return stun_timer > 0.0
+
+func _tick_status(delta: float) -> void:
+	stun_timer = maxf(stun_timer - delta, 0.0)
+	if _knockback_time > 0.0:
+		_knockback_time = maxf(_knockback_time - delta, 0.0)
+		var step: Vector2 = _knockback_vel * delta
+		if battle_scene and battle_scene.has_method("constrain_to_walkable"):
+			global_position = battle_scene.constrain_to_walkable(global_position, global_position + step)
+		else:
+			global_position += step
+		if _knockback_time <= 0.0:
+			_knockback_vel = Vector2.ZERO
 
 func die() -> void:
 	if is_dead:

@@ -5,7 +5,6 @@ var data := {}
 var attack_timer := 0.0
 var spawn_timer := 0.0
 var heal_timer := 0.0
-var battle_scene: Node
 
 func setup_building(actor_team: int, building_id: String, scene: Node) -> void:
 	id = building_id
