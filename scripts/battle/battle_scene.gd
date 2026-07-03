@@ -7,6 +7,7 @@ const BuildingActorScene := preload("res://scenes/battle/building_actor.tscn")
 const PAWN := preload("res://data/units/pawn.tres")
 const WARRIOR := preload("res://data/units/warrior.tres")
 const ARCHER := preload("res://data/units/archer.tres")
+const Mechanics = preload("res://scripts/battle/mechanics.gd")
 const TEAM_BLUE := 0
 const TEAM_RED := 1
 const BATTLE_RECT := Rect2(Vector2(42, 92), Vector2(1196, 548))
@@ -367,8 +368,11 @@ func _closest_point_on_rect(pos: Vector2, rect: Rect2) -> Vector2:
 
 func find_target_for(actor: Node):
 	var team: int = actor.team
-	var role := str(actor.get("role"))
 	var enemies := _enemy_nodes(team)
+	var taunt_target = Mechanics.find_taunt_target(enemies, actor.global_position)
+	if _is_alive(taunt_target):
+		return taunt_target
+	var role := str(actor.get("role"))
 	var target = null
 	if role == "lancer":
 		# Lancers try to reach fragile backline units before collapsing onto the main fight.

@@ -88,3 +88,25 @@ func test_dash_self_sets_velocity() -> void:
 	Mechanics.dash_self(a, Vector2(1, 0), 60.0, 0.12)
 	assert_gt(a._knockback_vel.length(), 0.0)
 	assert_eq(a._knockback_time, 0.12)
+
+func test_find_taunt_target_returns_nearest_taunter() -> void:
+	var actor_pos := Vector2(100, 100)
+	var near := _make(Vector2(140, 100), 0, 100)
+	near.mechanics = {"taunt": {"radius": 120.0}}
+	var far := _make(Vector2(300, 100), 0, 100)
+	far.mechanics = {"taunt": {"radius": 120.0}}
+	var non_taunt := _make(Vector2(120, 100), 0, 100)
+	var t = Mechanics.find_taunt_target([near, far, non_taunt], actor_pos)
+	assert_not_null(t)
+	assert_eq(t, near)
+
+func test_find_taunt_target_none_in_range() -> void:
+	var far := _make(Vector2(500, 0), 0, 100)
+	far.mechanics = {"taunt": {"radius": 120.0}}
+	var t = Mechanics.find_taunt_target([far], Vector2.ZERO)
+	assert_null(t)
+
+func test_shield_guard_has_taunt_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("shield_guard")["mechanics"]
+	assert_true(m.has("taunt"))
+	assert_eq(float(m["damage_reduction"]), 0.3)

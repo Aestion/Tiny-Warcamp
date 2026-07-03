@@ -39,3 +39,27 @@ static func dash_self(actor, dir: Vector2, dist: float, duration: float) -> void
 	if actor.has_method("apply_knockback"):
 		actor.apply_knockback(dir * dist, duration)
 
+
+# 在 candidates 中找范围内（各自 mechanics.taunt.radius）最近的有 taunt 机制的存活单位。
+# 平局按 spawn_id。返回单位或 null。调用方传敌方列表。
+static func find_taunt_target(candidates: Array, pos: Vector2):
+	var best = null
+	var best_d := INF
+	var best_id := INF
+	for c in candidates:
+		if c == null or not is_instance_valid(c) or bool(c.get("is_dead")):
+			continue
+		var mech = c.get("mechanics")
+		if typeof(mech) != TYPE_DICTIONARY or not mech.has("taunt"):
+			continue
+		var d: float = pos.distance_to(c.global_position)
+		var taunt_radius := float(mech["taunt"].get("radius", 0.0))
+		if d > taunt_radius:
+			continue
+		var sid: int = int(c.get("spawn_id"))
+		if d < best_d - 0.001 or (absf(d - best_d) <= 0.001 and sid < best_id):
+			best = c
+			best_d = d
+			best_id = sid
+	return best
+

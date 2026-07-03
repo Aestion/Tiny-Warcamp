@@ -77,6 +77,9 @@ func _process(delta: float) -> void:
 		_update_animation(delta)
 
 func _update_dynamic_damage_reduction() -> void:
+	if mechanics.has("damage_reduction"):
+		damage_reduction = float(mechanics["damage_reduction"])
+		return
 	var lhd = mechanics.get("low_hp_defense", {})
 	if lhd.is_empty():
 		damage_reduction = 0.0

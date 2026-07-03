@@ -12,6 +12,7 @@ var stun_timer: float = 0.0
 var damage_taken: int = 0
 var healed: int = 0
 var spawn_id: int = 0
+var mechanics: Dictionary = {}
 var _knockback_vel: Vector2 = Vector2.ZERO
 var _knockback_time: float = 0.0
 var _charged: bool = false
