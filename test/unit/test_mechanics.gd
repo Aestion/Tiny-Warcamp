@@ -28,3 +28,10 @@ func test_splash_ignores_dead_targets() -> void:
 	dead.is_dead = true
 	Mechanics.apply_splash([dead], center, 50, 10, null)
 	assert_eq(dead.damage_taken, 0)
+
+func test_pawn_ii_has_splash_mechanic() -> void:
+	var def := GameDB.def_for("pawn_ii")
+	assert_true(def.has("mechanics"))
+	var m: Dictionary = def["mechanics"]
+	assert_true(m.has("on_death"))
+	assert_eq(str(m["on_death"]["type"]), "splash")

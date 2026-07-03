@@ -1,5 +1,7 @@
 extends "res://scripts/battle/combat_actor.gd"
 
+const Mechanics = preload("res://scripts/battle/mechanics.gd")
+
 @export var data: Resource
 
 var damage := 5
@@ -11,6 +13,7 @@ var retarget_timer := 0.0
 var target_id := 0
 var is_temporary := false
 var role := "pawn"
+var mechanics: Dictionary = {}
 var heal_amount := 0
 var formation_pos := Vector2(0.5, 0.5)
 var home_position := Vector2.ZERO
@@ -44,6 +47,7 @@ func setup_unit(actor_team: int, unit_id_or_data, scene: Node) -> void:
 	attack_timer = fmod(float(spawn_id) * 0.17, maxf(attack_cooldown * 0.55, 0.01))
 	_load_animation_set(actor_team, unit_id)
 	_set_anim_state("idle")
+	mechanics = GameDB.def_for(unit_id).get("mechanics", {})
 
 func set_formation(field_pos: Vector2, world_pos: Vector2) -> void:
 	formation_pos = field_pos
@@ -235,9 +239,19 @@ func _lunge_toward(world_position: Vector2) -> void:
 	_attack_tween.tween_property(sprite, "position", Vector2.ZERO, 0.12)
 
 func die() -> void:
+	if is_dead:
+		return
 	if _attack_tween and _attack_tween.is_valid():
 		_attack_tween.kill()
+	_trigger_on_death()
 	super.die()
+
+func _trigger_on_death() -> void:
+	var on_death = mechanics.get("on_death", {})
+	if on_death.is_empty() or str(on_death.get("type", "")) != "splash":
+		return
+	var enemies: Array = battle_scene._enemy_nodes(team) if battle_scene and battle_scene.has_method("_enemy_nodes") else []
+	Mechanics.apply_splash(enemies, global_position, float(on_death.get("radius", 0.0)), int(on_death.get("damage", 0)), self)
 
 func receive_heal(amount: int) -> void:
 	if is_dead:
