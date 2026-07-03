@@ -212,8 +212,13 @@ func _try_attack(target_node) -> void:
 	var target_position: Vector2 = target_node.global_position
 	_lunge_toward(target_position)
 	var dmg := damage
+	var ab = mechanics.get("attack_boost", {})
+	if not ab.is_empty():
+		_attack_count += 1
+		if _attack_count % int(ab.get("period", 1)) == 0:
+			dmg = int(round(float(dmg) * float(ab.get("mult", 1.0))))
 	if battle_scene.has_method("terrain_attack_mult"):
-		dmg = int(round(float(damage) * battle_scene.terrain_attack_mult(self, target_node)))
+		dmg = int(round(float(dmg) * battle_scene.terrain_attack_mult(self, target_node)))
 	target_node.take_damage(dmg)
 	_draw_attack_debug(target_position)
 

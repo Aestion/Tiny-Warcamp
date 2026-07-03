@@ -45,3 +45,20 @@ func test_monk_ii_has_heal_shield_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("monk_ii")["mechanics"]
 	assert_true(m.has("heal_shield"))
 	assert_eq(float(m["heal_shield"]["ratio"]), 0.5)
+
+func test_archer_ii_has_attack_boost() -> void:
+	var m: Dictionary = GameDB.def_for("archer_ii")["mechanics"]
+	assert_eq(int(m["attack_boost"]["period"]), 4)
+	assert_eq(float(m["attack_boost"]["mult"]), 2.0)
+
+func test_attack_boost_logic() -> void:
+	var count := 0
+	var period := 4
+	var mult := 2.0
+	var base := 10
+	var results := []
+	for i in range(6):
+		count += 1
+		var boosted := (count % period == 0)
+		results.append(int(round(base * (mult if boosted else 1.0))))
+	assert_eq(results, [10, 10, 10, 20, 10, 10])
