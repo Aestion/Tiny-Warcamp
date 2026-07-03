@@ -257,6 +257,11 @@ func _try_attack(target_node) -> void:
 			_charge_stun_duration = 0.0
 		if was_alive and bool(target_node.get("is_dead")) and bool(mechanics.get("on_kill_reset_cooldown", false)):
 			attack_timer = 0.0
+		var kb = mechanics.get("knockback", {})
+		if not kb.is_empty() and target_node.has_method("apply_knockback"):
+			target_node.apply_knockback(global_position.direction_to(target_node.global_position) * float(kb.get("dist", 0.0)), 0.15)
+			if target_node.has_method("apply_stun"):
+				target_node.apply_stun(float(kb.get("stun", 0.0)))
 	_draw_attack_debug(target_position)
 
 func _try_heal(target_node) -> void:

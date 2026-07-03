@@ -132,3 +132,8 @@ func test_pierce_targets_on_line() -> void:
 func test_marksman_has_pierce_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("marksman")["mechanics"]
 	assert_eq(float(m["pierce"]["width"]), 24.0)
+
+func test_heavy_cavalry_has_knockback_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("heavy_cavalry")["mechanics"]
+	assert_eq(float(m["knockback"]["dist"]), 50.0)
+	assert_eq(float(m["knockback"]["stun"]), 0.4)
