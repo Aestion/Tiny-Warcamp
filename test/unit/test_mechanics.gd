@@ -62,3 +62,17 @@ func test_attack_boost_logic() -> void:
 		var boosted := (count % period == 0)
 		results.append(int(round(base * (mult if boosted else 1.0))))
 	assert_eq(results, [10, 10, 10, 20, 10, 10])
+
+func test_low_hp_reduction_below_threshold() -> void:
+	assert_eq(Mechanics.compute_low_hp_reduction(0.3, 0.4, 0.4), 0.4)
+
+func test_low_hp_reduction_at_threshold() -> void:
+	assert_eq(Mechanics.compute_low_hp_reduction(0.4, 0.4, 0.4), 0.0)
+
+func test_low_hp_reduction_above_threshold() -> void:
+	assert_eq(Mechanics.compute_low_hp_reduction(0.8, 0.4, 0.4), 0.0)
+
+func test_warrior_ii_has_low_hp_defense() -> void:
+	var m: Dictionary = GameDB.def_for("warrior_ii")["mechanics"]
+	assert_eq(float(m["low_hp_defense"]["threshold"]), 0.4)
+	assert_eq(float(m["low_hp_defense"]["reduction"]), 0.4)

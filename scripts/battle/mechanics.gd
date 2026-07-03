@@ -26,3 +26,8 @@ static func apply_shield(target, amount: int) -> void:
 	var cap := int(float(target.get("max_hp")) * SHIELD_CAP_RATIO)
 	target.set("shield", mini(int(target.get("shield")) + amount, cap))
 
+
+# 低血防御：hp_ratio 严格小于 threshold 时返回 reduction，否则 0。
+static func compute_low_hp_reduction(hp_ratio: float, threshold: float, reduction: float) -> float:
+	return reduction if hp_ratio < threshold else 0.0
+

@@ -75,9 +75,17 @@ func _process(delta: float) -> void:
 	if not is_dead:
 		_update_animation(delta)
 
+func _update_dynamic_damage_reduction() -> void:
+	var lhd = mechanics.get("low_hp_defense", {})
+	if lhd.is_empty():
+		damage_reduction = 0.0
+		return
+	damage_reduction = Mechanics.compute_low_hp_reduction(float(hp) / float(max_hp), float(lhd.get("threshold", 0.0)), float(lhd.get("reduction", 0.0)))
+
 func _physics_process(delta: float) -> void:
 	if is_dead or not battle_scene:
 		return
+	_update_dynamic_damage_reduction()
 	attack_timer = maxf(attack_timer - delta, 0.0)
 	retarget_timer -= delta
 	if role == "monk":
