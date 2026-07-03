@@ -110,3 +110,8 @@ func test_shield_guard_has_taunt_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("shield_guard")["mechanics"]
 	assert_true(m.has("taunt"))
 	assert_eq(float(m["damage_reduction"]), 0.3)
+
+func test_sword_guard_has_on_kill_reset() -> void:
+	var m: Dictionary = GameDB.def_for("sword_guard")["mechanics"]
+	assert_true(m.has("on_kill_reset_cooldown"))
+	assert_true(bool(m["on_kill_reset_cooldown"]))

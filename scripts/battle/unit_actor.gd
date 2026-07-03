@@ -243,10 +243,13 @@ func _try_attack(target_node) -> void:
 			dmg = int(round(float(dmg) * float(ab.get("mult", 1.0))))
 	if battle_scene.has_method("terrain_attack_mult"):
 		dmg = int(round(float(dmg) * battle_scene.terrain_attack_mult(self, target_node)))
+	var was_alive := not bool(target_node.get("is_dead"))
 	target_node.take_damage(dmg)
 	if _charge_stun_duration > 0.0 and target_node.has_method("apply_stun"):
 		target_node.apply_stun(_charge_stun_duration)
 		_charge_stun_duration = 0.0
+	if was_alive and bool(target_node.get("is_dead")) and bool(mechanics.get("on_kill_reset_cooldown", false)):
+		attack_timer = 0.0
 	_draw_attack_debug(target_position)
 
 func _try_heal(target_node) -> void:
