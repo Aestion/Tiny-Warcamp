@@ -1,0 +1,70 @@
+extends "res://scripts/battle/combat_actor.gd"
+
+var id := ""
+var data := {}
+var attack_timer := 0.0
+var spawn_timer := 0.0
+var heal_timer := 0.0
+var battle_scene: Node
+
+func setup_building(actor_team: int, building_id: String, scene: Node) -> void:
+	id = building_id
+	data = GameDB.BUILDINGS[id]
+	battle_scene = scene
+	var texture: Texture2D = load(data.blue if actor_team == 0 else data.red)
+	setup(actor_team, int(data.hp), texture)
+	spawn_timer = float(data.get("spawn_time", 0.0))
+
+func _physics_process(delta: float) -> void:
+	if is_dead or not battle_scene:
+		return
+	if data.has("damage"):
+		attack_timer = maxf(attack_timer - delta, 0.0)
+		if attack_timer <= 0.0:
+			var target: Node = battle_scene.find_target_for_building(self, float(data.range))
+			if target:
+				attack_timer = float(data.cooldown)
+				var damage := int(data.damage)
+				if battle_scene.has_method("terrain_attack_mult"):
+					damage = int(round(float(damage) * battle_scene.terrain_attack_mult(self, target)))
+				target.take_damage(damage)
+				_draw_attack_debug(target.global_position)
+	if data.has("spawn"):
+		spawn_timer -= delta
+		if spawn_timer <= 0.0:
+			spawn_timer = float(data.spawn_time)
+			battle_scene.spawn_temporary_unit(team, str(data.spawn), global_position + Vector2(42 if team == 0 else -42, 0))
+			_spawn_status_text("+%s" % GameDB.display_name(str(data.spawn)), Color(0.66, 0.92, 1.0))
+	if data.has("heal"):
+		heal_timer = maxf(heal_timer - delta, 0.0)
+		if heal_timer <= 0.0:
+			heal_timer = float(data.cooldown)
+			battle_scene.heal_ally_near(self, float(data.range), int(data.heal))
+			_spawn_status_text("+heal", Color(0.55, 1.0, 0.62))
+
+func _draw_attack_debug(target_position: Vector2) -> void:
+	var line := Line2D.new()
+	line.width = 3.0
+	line.default_color = Color(1.0, 0.35, 0.15, 0.9)
+	line.add_point(Vector2.ZERO)
+	line.add_point(to_local(target_position))
+	add_child(line)
+	var tween := create_tween()
+	tween.tween_property(line, "modulate:a", 0.0, 0.16)
+	tween.tween_callback(line.queue_free)
+
+func _spawn_status_text(text: String, color: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.04))
+	label.add_theme_constant_override("outline_size", 3)
+	label.z_index = 120
+	label.position = Vector2(-28.0, -62.0)
+	add_child(label)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position:y", label.position.y - 24.0, 0.7)
+	tween.tween_property(label, "modulate:a", 0.0, 0.7)
+	tween.chain().tween_callback(label.queue_free)

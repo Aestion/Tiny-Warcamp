@@ -1,0 +1,99 @@
+class_name CombatActor
+extends Node2D
+
+signal died(actor: CombatActor)
+
+@export var team: int = 0
+@export var max_hp: int = 50
+@export var battle_scene_path: NodePath
+
+var hp: int
+var is_dead := false
+var actor_texture: Texture2D
+var spawn_id := 0
+
+@onready var sprite: Sprite2D = $Sprite2D
+@onready var health_bar: HealthBar = $HealthBar
+
+func _ready() -> void:
+	hp = max_hp
+	z_as_relative = false
+	_update_draw_order()
+	if actor_texture:
+		sprite.texture = actor_texture
+	if health_bar:
+		health_bar.set_team(team)
+	_update_health_bar()
+
+func setup(actor_team: int, actor_max_hp: int, texture: Texture2D) -> void:
+	team = actor_team
+	max_hp = actor_max_hp
+	hp = max_hp
+	actor_texture = texture
+	if is_node_ready():
+		sprite.texture = texture
+		if health_bar:
+			health_bar.set_team(team)
+		_update_health_bar()
+
+func take_damage(amount: int) -> void:
+	if is_dead:
+		return
+	hp = max(hp - amount, 0)
+	_update_health_bar()
+	_flash_hit()
+	_spawn_damage_number(amount)
+	if hp <= 0:
+		die()
+
+func receive_heal(amount: int) -> void:
+	if is_dead:
+		return
+	hp = min(hp + amount, max_hp)
+	_update_health_bar()
+
+func die() -> void:
+	if is_dead:
+		return
+	is_dead = true
+	died.emit(self)
+	set_physics_process(false)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(self, "modulate:a", 0.0, 0.3)
+	if sprite:
+		tween.tween_property(sprite, "scale", sprite.scale * 0.6, 0.3)
+	tween.chain().tween_callback(queue_free)
+
+func _spawn_damage_number(amount: int) -> void:
+	var label := Label.new()
+	label.text = str(amount)
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.35, 1.0))
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.05, 1.0))
+	label.add_theme_constant_override("outline_size", 3)
+	label.z_index = 100
+	label.position = Vector2(-6.0, -40.0)
+	add_child(label)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position:y", label.position.y - 22.0, 0.6)
+	tween.tween_property(label, "modulate:a", 0.0, 0.6)
+	tween.chain().tween_callback(label.queue_free)
+
+func _update_health_bar() -> void:
+	if health_bar:
+		health_bar.set_ratio(float(hp) / float(max_hp))
+
+func _process(_delta: float) -> void:
+	_update_draw_order()
+
+func _update_draw_order() -> void:
+	z_index = int(global_position.y)
+
+func _flash_hit() -> void:
+	if not sprite:
+		return
+	sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+	var tween := create_tween()
+	tween.tween_property(sprite, "modulate", Color.WHITE, 0.12)

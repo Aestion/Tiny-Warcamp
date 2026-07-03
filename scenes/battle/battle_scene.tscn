@@ -1,0 +1,62 @@
+[gd_scene load_steps=2 format=3 uid="uid://tinywarcamp_battle_scene"]
+
+[ext_resource type="Script" path="res://scripts/battle/battle_scene.gd" id="1_battle"]
+
+[node name="BattleScene" type="Node2D"]
+script = ExtResource("1_battle")
+y_sort_enabled = true
+
+[node name="Background" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0.22, 0.4, 0.29, 1)
+
+[node name="Midline" type="Line2D" parent="."]
+points = PackedVector2Array(640, 0, 640, 720)
+width = 3.0
+default_color = Color(0.95, 0.95, 0.8, 0.35)
+
+[node name="Teams" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="BlueUnits" type="Node2D" parent="Teams"]
+
+[node name="RedUnits" type="Node2D" parent="Teams"]
+
+[node name="BlueBuildings" type="Node2D" parent="Teams"]
+
+[node name="RedBuildings" type="Node2D" parent="Teams"]
+
+[node name="BlueBase" type="Node2D" parent="Teams"]
+position = Vector2(90, 360)
+
+[node name="RedBase" type="Node2D" parent="Teams"]
+position = Vector2(1190, 360)
+
+[node name="BattleTimer" type="Timer" parent="."]
+wait_time = 55.0
+one_shot = true
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="DebugLabel" type="Label" parent="CanvasLayer"]
+offset_left = 26.0
+offset_top = 20.0
+offset_right = 1252.0
+offset_bottom = 58.0
+theme_override_font_sizes/font_size = 18
+text = "Battle"
+
+[node name="ResultPanel" type="PanelContainer" parent="CanvasLayer"]
+visible = false
+offset_left = 410.0
+offset_top = 250.0
+offset_right = 870.0
+offset_bottom = 420.0
+
+[node name="ResultLabel" type="Label" parent="CanvasLayer/ResultPanel"]
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+text = "VICTORY"

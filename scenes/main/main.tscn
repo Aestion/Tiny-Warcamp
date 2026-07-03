@@ -1,0 +1,124 @@
+[gd_scene load_steps=2 format=3 uid="uid://tinywarcamp_main"]
+
+[ext_resource type="Script" path="res://scripts/main/main.gd" id="1_main"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="BattleLayer" type="Node2D" parent="."]
+
+[node name="PrepUI" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="PanelContainer" parent="PrepUI"]
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 1264.0
+offset_bottom = 58.0
+
+[node name="TopContent" type="HBoxContainer" parent="PrepUI/TopBar"]
+theme_override_constants/separation = 18
+
+[node name="StatusLabel" type="Label" parent="PrepUI/TopBar/TopContent"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "资源"
+
+[node name="RoundLabel" type="Label" parent="PrepUI/TopBar/TopContent"]
+theme_override_font_sizes/font_size = 18
+text = "第 1 轮"
+
+[node name="IntelLabel" type="Label" parent="PrepUI/TopBar/TopContent"]
+theme_override_font_sizes/font_size = 16
+text = "情报"
+
+[node name="ShopPanel" type="PanelContainer" parent="PrepUI"]
+offset_left = 16.0
+offset_top = 66.0
+offset_right = 316.0
+offset_bottom = 600.0
+
+[node name="ShopContent" type="VBoxContainer" parent="PrepUI/ShopPanel"]
+theme_override_constants/separation = 6
+
+[node name="ShopTitle" type="Label" parent="PrepUI/ShopPanel/ShopContent"]
+theme_override_font_sizes/font_size = 20
+text = "🛒 商店"
+
+[node name="RerollButton" type="Button" parent="PrepUI/ShopPanel/ShopContent"]
+text = "刷新 (2💰)"
+
+[node name="ShopScroll" type="ScrollContainer" parent="PrepUI/ShopPanel/ShopContent"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ShopBox" type="GridContainer" parent="PrepUI/ShopPanel/ShopContent/ShopScroll"]
+columns = 1
+theme_override_constants/v_separation = 6
+
+[node name="StashPanel" type="PanelContainer" parent="PrepUI"]
+offset_left = 964.0
+offset_top = 66.0
+offset_right = 1264.0
+offset_bottom = 600.0
+
+[node name="StashContent" type="VBoxContainer" parent="PrepUI/StashPanel"]
+theme_override_constants/separation = 6
+
+[node name="StashTitle" type="Label" parent="PrepUI/StashPanel/StashContent"]
+theme_override_font_sizes/font_size = 20
+text = "📦 暂存区"
+
+[node name="StashScroll" type="ScrollContainer" parent="PrepUI/StashPanel/StashContent"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="StashBox" type="GridContainer" parent="PrepUI/StashPanel/StashContent/StashScroll"]
+columns = 1
+theme_override_constants/v_separation = 6
+
+[node name="Actions" type="HBoxContainer" parent="PrepUI/StashPanel/StashContent"]
+custom_minimum_size = Vector2(0, 30)
+theme_override_constants/separation = 6
+
+[node name="AutoButton" type="Button" parent="PrepUI/StashPanel/StashContent/Actions"]
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+text = "自动布阵"
+
+[node name="CombineButton" type="Button" parent="PrepUI/StashPanel/StashContent/Actions"]
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+text = "合成"
+
+[node name="SellButton" type="Button" parent="PrepUI/StashPanel/StashContent/Actions"]
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+text = "卖出"
+
+[node name="FieldZone" type="Control" parent="PrepUI"]
+offset_left = 336.0
+offset_top = 156.0
+offset_right = 936.0
+offset_bottom = 572.0
+
+[node name="BottomBar" type="PanelContainer" parent="PrepUI"]
+offset_left = 16.0
+offset_top = 608.0
+offset_right = 1264.0
+offset_bottom = 700.0
+
+[node name="BottomContent" type="HBoxContainer" parent="PrepUI/BottomBar"]
+theme_override_constants/separation = 16
+
+[node name="HintLabel" type="Label" parent="PrepUI/BottomBar/BottomContent"]
+size_flags_horizontal = 3
+size_flags_vertical = 1
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 2
+text = "侦察敌情，调整阵型，然后开战。"
+
+[node name="StartBattleButton" type="Button" parent="PrepUI/BottomBar/BottomContent"]
+custom_minimum_size = Vector2(180, 56)
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 20
+text = "开战 ▶"

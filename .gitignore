@@ -9,8 +9,17 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+.godot/
+*.log
 
 # Build / deps (reserved for future code)
 node_modules/
 dist/
 build/
+
+# Python (tools/)
+__pycache__/
+*.pyc
+
+# Visual companion (brainstorm) scratch
+.superpowers/
