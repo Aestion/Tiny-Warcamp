@@ -1,0 +1,31 @@
+class_name FakeActor
+extends RefCounted
+
+var hp: int = 100
+var max_hp: int = 100
+var global_position: Vector2 = Vector2.ZERO
+var team: int = 0
+var is_dead: bool = false
+var shield: int = 0
+var damage_reduction: float = 0.0
+var stun_timer: float = 0.0
+var damage_taken: int = 0
+var healed: int = 0
+var spawn_id: int = 0
+
+func take_damage(amount: int) -> void:
+	if is_dead:
+		return
+	var reduced := int(round(float(amount) * (1.0 - damage_reduction)))
+	var absorbed := mini(reduced, shield)
+	shield -= absorbed
+	hp = max(hp - (reduced - absorbed), 0)
+	damage_taken += reduced
+	if hp <= 0:
+		is_dead = true
+
+func receive_heal(amount: int) -> void:
+	if is_dead:
+		return
+	hp = mini(hp + amount, max_hp)
+	healed += amount

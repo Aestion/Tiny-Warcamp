@@ -1,0 +1,30 @@
+extends GutTest
+const Mechanics = preload("res://scripts/battle/mechanics.gd")
+const FakeActor = preload("res://test/helpers/fake_actor.gd")
+
+func _make(pos: Vector2, team := 1, hp := 100) -> FakeActor:
+	var a := FakeActor.new()
+	a.global_position = pos
+	a.team = team
+	a.hp = hp
+	a.max_hp = hp
+	return a
+
+func test_splash_damages_targets_in_radius() -> void:
+	var center := Vector2(100, 100)
+	var in1 := _make(Vector2(130, 100))
+	var in2 := _make(Vector2(100, 140))
+	var out := _make(Vector2(200, 100))
+	var exclude := _make(Vector2(100, 100), 0)
+	Mechanics.apply_splash([in1, in2, out, exclude], center, 50, 12, exclude)
+	assert_eq(in1.damage_taken, 12)
+	assert_eq(in2.damage_taken, 12)
+	assert_eq(out.damage_taken, 0)
+	assert_eq(exclude.damage_taken, 0)
+
+func test_splash_ignores_dead_targets() -> void:
+	var center := Vector2(0, 0)
+	var dead := _make(Vector2(10, 0))
+	dead.is_dead = true
+	Mechanics.apply_splash([dead], center, 50, 10, null)
+	assert_eq(dead.damage_taken, 0)
