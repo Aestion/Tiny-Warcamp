@@ -349,7 +349,8 @@ func _load_animation_set(actor_team: int, unit_id: String) -> void:
 	_anim_frame_counts.clear()
 	_register_animation("idle", data.blue_sprite if actor_team == 0 else data.red_sprite)
 	_register_animation("run", load("res://art/tiny_swords/units/%s/%s_run.png" % [team_dir, base]))
-	_register_animation("attack", load("res://art/tiny_swords/units/%s/%s_attack.png" % [team_dir, base]))
+	if base != "monk":
+		_register_animation("attack", load("res://art/tiny_swords/units/%s/%s_attack.png" % [team_dir, base]))
 	if base == "monk":
 		_register_animation("heal", load("res://art/tiny_swords/units/%s/monk_heal.png" % team_dir))
 
