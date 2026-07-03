@@ -1,5 +1,7 @@
 extends "res://scripts/battle/combat_actor.gd"
 
+const Mechanics = preload("res://scripts/battle/mechanics.gd")
+
 var id := ""
 var data := {}
 var attack_timer := 0.0
@@ -20,14 +22,28 @@ func _physics_process(delta: float) -> void:
 	if data.has("damage"):
 		attack_timer = maxf(attack_timer - delta, 0.0)
 		if attack_timer <= 0.0:
-			var target: Node = battle_scene.find_target_for_building(self, float(data.range))
-			if target:
-				attack_timer = float(data.cooldown)
-				var damage := int(data.damage)
-				if battle_scene.has_method("terrain_attack_mult"):
-					damage = int(round(float(damage) * battle_scene.terrain_attack_mult(self, target)))
-				target.take_damage(damage)
-				_draw_attack_debug(target.global_position)
+			var ms = data.get("mechanics", {}).get("multishot", {})
+			if not ms.is_empty() and battle_scene.has_method("_enemy_nodes"):
+				var targets = Mechanics.select_multishot_targets(battle_scene._enemy_nodes(team), global_position, float(data.range), int(ms.get("targets", 1)))
+				if not targets.is_empty():
+					attack_timer = float(data.cooldown)
+					for t in targets:
+						if not t.has_method("take_damage"):
+							continue
+						var damage := int(data.damage)
+						if battle_scene.has_method("terrain_attack_mult"):
+							damage = int(round(float(damage) * battle_scene.terrain_attack_mult(self, t)))
+						t.take_damage(damage)
+						_draw_attack_debug(t.global_position)
+			else:
+				var target: Node = battle_scene.find_target_for_building(self, float(data.range))
+				if target:
+					attack_timer = float(data.cooldown)
+					var damage := int(data.damage)
+					if battle_scene.has_method("terrain_attack_mult"):
+						damage = int(round(float(damage) * battle_scene.terrain_attack_mult(self, target)))
+					target.take_damage(damage)
+					_draw_attack_debug(target.global_position)
 	if data.has("spawn"):
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:

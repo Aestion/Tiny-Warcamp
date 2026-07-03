@@ -102,3 +102,20 @@ static func heal_allies_in_range(allies: Array, center: Vector2, radius: float, 
 		healed.append(a)
 	return healed
 
+
+# 多重射击：返回 from 半径 range 内最近的 count 个存活敌方（距离->spawn_id）。
+static func select_multishot_targets(targets: Array, from: Vector2, range: float, count: int) -> Array:
+	var scored := []
+	for t in targets:
+		if t == null or not is_instance_valid(t) or bool(t.get("is_dead")):
+			continue
+		var d: float = from.distance_to(t.global_position)
+		if d > range:
+			continue
+		scored.append([d, int(t.get("spawn_id")), t])
+	scored.sort_custom(func(a, b): return a[0] < b[0] - 0.001 or (absf(a[0] - b[0]) <= 0.001 and a[1] < b[1]))
+	var picks := []
+	for i in mini(scored.size(), count):
+		picks.append(scored[i][2])
+	return picks
+

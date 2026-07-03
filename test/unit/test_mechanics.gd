@@ -158,3 +158,20 @@ func test_bishop_has_group_heal_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("bishop")["mechanics"]
 	assert_true(m.has("group_heal"))
 	assert_true(m.has("heal_shield"))
+
+func test_select_multishot_targets_picks_nearest_n() -> void:
+	var from := Vector2(0, 0)
+	var near := _make(Vector2(50, 0), 1, 100)
+	var mid := _make(Vector2(100, 0), 1, 100)
+	var far := _make(Vector2(150, 0), 1, 100)
+	var out := _make(Vector2(300, 0), 1, 100)
+	var dead := _make(Vector2(60, 0), 1, 100)
+	dead.is_dead = true
+	var picks = Mechanics.select_multishot_targets([near, mid, far, out, dead], from, 200.0, 2)
+	assert_eq(picks.size(), 2)
+	assert_eq(picks[0], near)
+	assert_eq(picks[1], mid)
+
+func test_arrow_tower_has_multishot_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("arrow_tower")["mechanics"]
+	assert_eq(int(m["multishot"]["targets"]), 2)
