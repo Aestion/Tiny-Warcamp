@@ -76,3 +76,15 @@ func test_warrior_ii_has_low_hp_defense() -> void:
 	var m: Dictionary = GameDB.def_for("warrior_ii")["mechanics"]
 	assert_eq(float(m["low_hp_defense"]["threshold"]), 0.4)
 	assert_eq(float(m["low_hp_defense"]["reduction"]), 0.4)
+
+func test_lancer_ii_has_charge_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("lancer_ii")["mechanics"]
+	assert_eq(float(m["charge"]["dash"]), 60.0)
+	assert_eq(float(m["charge"]["stun"]), 0.6)
+
+func test_dash_self_sets_velocity() -> void:
+	var a := _make(Vector2.ZERO, 0, 100)
+	a._charged = false
+	Mechanics.dash_self(a, Vector2(1, 0), 60.0, 0.12)
+	assert_gt(a._knockback_vel.length(), 0.0)
+	assert_eq(a._knockback_time, 0.12)

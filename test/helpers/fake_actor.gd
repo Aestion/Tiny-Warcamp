@@ -12,6 +12,10 @@ var stun_timer: float = 0.0
 var damage_taken: int = 0
 var healed: int = 0
 var spawn_id: int = 0
+var _knockback_vel: Vector2 = Vector2.ZERO
+var _knockback_time: float = 0.0
+var _charged: bool = false
+var facing: Vector2 = Vector2.RIGHT
 
 func take_damage(amount: int) -> void:
 	if is_dead:
@@ -29,3 +33,14 @@ func receive_heal(amount: int) -> void:
 		return
 	hp = mini(hp + amount, max_hp)
 	healed += amount
+
+func apply_knockback(dir_dist: Vector2, duration: float) -> void:
+	if is_dead or duration <= 0.0:
+		return
+	_knockback_vel = dir_dist / duration
+	_knockback_time = duration
+
+func apply_stun(duration: float) -> void:
+	if is_dead:
+		return
+	stun_timer = maxf(stun_timer, duration)

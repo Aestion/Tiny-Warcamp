@@ -14,6 +14,7 @@ var target_id := 0
 var is_temporary := false
 var role := "pawn"
 var mechanics: Dictionary = {}
+var _charge_stun_duration: float = 0.0
 var heal_amount := 0
 var formation_pos := Vector2(0.5, 0.5)
 var home_position := Vector2.ZERO
@@ -83,9 +84,14 @@ func _update_dynamic_damage_reduction() -> void:
 	damage_reduction = Mechanics.compute_low_hp_reduction(float(hp) / float(max_hp), float(lhd.get("threshold", 0.0)), float(lhd.get("reduction", 0.0)))
 
 func _physics_process(delta: float) -> void:
-	if is_dead or not battle_scene:
+	if is_dead:
+		return
+	_tick_status(delta)
+	if not battle_scene:
 		return
 	_update_dynamic_damage_reduction()
+	if is_stunned():
+		return
 	attack_timer = maxf(attack_timer - delta, 0.0)
 	retarget_timer -= delta
 	if role == "monk":
@@ -138,6 +144,13 @@ func _process_archer(delta: float, distance: float, target_node) -> void:
 		_try_attack(target_node)
 
 func _process_lancer(delta: float, distance: float, target_node) -> void:
+	var ch = mechanics.get("charge", {})
+	if not ch.is_empty() and not _charged and distance > attack_range and distance <= attack_range + float(ch.get("dash", 0.0)):
+		var dir := global_position.direction_to(target_node.global_position)
+		Mechanics.dash_self(self, dir, float(ch.get("dash", 0.0)), 0.12)
+		_charged = true
+		_charge_stun_duration = float(ch.get("stun", 0.0))
+		return
 	if distance > attack_range:
 		var direct := global_position.direction_to(target_node.global_position)
 		var side := 1.0 if spawn_id % 2 == 0 else -1.0
@@ -228,6 +241,9 @@ func _try_attack(target_node) -> void:
 	if battle_scene.has_method("terrain_attack_mult"):
 		dmg = int(round(float(dmg) * battle_scene.terrain_attack_mult(self, target_node)))
 	target_node.take_damage(dmg)
+	if _charge_stun_duration > 0.0 and target_node.has_method("apply_stun"):
+		target_node.apply_stun(_charge_stun_duration)
+		_charge_stun_duration = 0.0
 	_draw_attack_debug(target_position)
 
 func _try_heal(target_node) -> void:

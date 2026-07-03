@@ -31,3 +31,11 @@ static func apply_shield(target, amount: int) -> void:
 static func compute_low_hp_reduction(hp_ratio: float, threshold: float, reduction: float) -> float:
 	return reduction if hp_ratio < threshold else 0.0
 
+
+# 自身冲刺：复用 actor.apply_knockback 的位移积分（朝 dir 冲刺 dist 像素，持续 duration 秒）。
+static func dash_self(actor, dir: Vector2, dist: float, duration: float) -> void:
+	if actor == null or not is_instance_valid(actor) or duration <= 0.0:
+		return
+	if actor.has_method("apply_knockback"):
+		actor.apply_knockback(dir * dist, duration)
+
