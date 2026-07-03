@@ -20,7 +20,7 @@ const UNITS := {
 	"sword_guard": {"name": "Sword Guard", "cost": 7, "hp": 125, "damage": 18, "range": 32.0, "speed": 60.0, "cooldown": 0.95, "pop": 1, "blue": "res://art/tiny_swords/units/blue/warrior_idle.png", "red": "res://art/tiny_swords/units/red/warrior_idle.png", "mechanics": {"on_kill_reset_cooldown": true}},
 	"marksman": {"name": "Marksman", "cost": 7, "hp": 48, "damage": 11, "range": 240.0, "speed": 52.0, "cooldown": 1.05, "pop": 1, "blue": "res://art/tiny_swords/units/blue/archer_idle.png", "red": "res://art/tiny_swords/units/red/archer_idle.png", "mechanics": {"pierce": {"width": 24.0}}},
 	"heavy_cavalry": {"name": "Heavy Cavalry", "cost": 8, "hp": 95, "damage": 22, "range": 34.0, "speed": 96.0, "cooldown": 1.05, "pop": 1, "blue": "res://art/tiny_swords/units/blue/lancer_idle.png", "red": "res://art/tiny_swords/units/red/lancer_idle.png", "mechanics": {"knockback": {"dist": 50.0, "stun": 0.4}}},
-	"bishop": {"name": "Bishop", "cost": 8, "hp": 70, "damage": 0, "heal": 18, "range": 170.0, "speed": 54.0, "cooldown": 0.9, "pop": 1, "blue": "res://art/tiny_swords/units/blue/monk_idle.png", "red": "res://art/tiny_swords/units/red/monk_idle.png"},
+	"bishop": {"name": "Bishop", "cost": 8, "hp": 70, "damage": 0, "heal": 18, "range": 170.0, "speed": 54.0, "cooldown": 0.9, "pop": 1, "blue": "res://art/tiny_swords/units/blue/monk_idle.png", "red": "res://art/tiny_swords/units/red/monk_idle.png", "mechanics": {"group_heal": true, "heal_shield": {"ratio": 0.5}}},
 }
 
 const BUILDINGS := {

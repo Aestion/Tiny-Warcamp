@@ -137,3 +137,24 @@ func test_heavy_cavalry_has_knockback_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("heavy_cavalry")["mechanics"]
 	assert_eq(float(m["knockback"]["dist"]), 50.0)
 	assert_eq(float(m["knockback"]["stun"]), 0.4)
+
+func test_heal_allies_in_range_heals_all_below_max() -> void:
+	var center := Vector2(0, 0)
+	var a1 := _make(Vector2(30, 0), 0, 100)
+	a1.hp = 50
+	var a2 := _make(Vector2(40, 0), 0, 100)
+	a2.hp = 80
+	var a3 := _make(Vector2(200, 0), 0, 100)
+	a3.hp = 50
+	var full := _make(Vector2(20, 0), 0, 100)
+	full.hp = 100
+	Mechanics.heal_allies_in_range([a1, a2, a3, full], center, 50.0, 10)
+	assert_eq(a1.hp, 60)
+	assert_eq(a2.hp, 90)
+	assert_eq(a3.hp, 50)
+	assert_eq(full.hp, 100)
+
+func test_bishop_has_group_heal_mechanic() -> void:
+	var m: Dictionary = GameDB.def_for("bishop")["mechanics"]
+	assert_true(m.has("group_heal"))
+	assert_true(m.has("heal_shield"))

@@ -268,15 +268,22 @@ func _try_heal(target_node) -> void:
 	if attack_timer > 0.0 or not _is_valid_target(target_node):
 		return
 	attack_timer = attack_cooldown
-	if target_node.has_method("receive_heal"):
-		_set_anim_state("heal", 0.35)
-		var target_position: Vector2 = target_node.global_position
-		target_node.receive_heal(heal_amount)
-		var hs = mechanics.get("heal_shield", {})
-		if not hs.is_empty():
-			Mechanics.apply_shield(target_node, int(round(float(heal_amount) * float(hs.get("ratio", 0.0)))))
-		_spawn_heal_number(heal_amount)
-		_draw_heal_debug(target_position)
+	_set_anim_state("heal", 0.35)
+	var target_position: Vector2 = target_node.global_position
+	var hs = mechanics.get("heal_shield", {})
+	var shield_amt := int(round(float(heal_amount) * float(hs.get("ratio", 0.0)))) if not hs.is_empty() else 0
+	if mechanics.has("group_heal") and battle_scene and battle_scene.has_method("allies_for"):
+		var healed = Mechanics.heal_allies_in_range(battle_scene.allies_for(self), global_position, attack_range, heal_amount)
+		if shield_amt > 0:
+			for a in healed:
+				Mechanics.apply_shield(a, shield_amt)
+	else:
+		if target_node.has_method("receive_heal"):
+			target_node.receive_heal(heal_amount)
+		if shield_amt > 0:
+			Mechanics.apply_shield(target_node, shield_amt)
+	_spawn_heal_number(heal_amount)
+	_draw_heal_debug(target_position)
 
 func _lunge_toward(world_position: Vector2) -> void:
 	if not sprite:

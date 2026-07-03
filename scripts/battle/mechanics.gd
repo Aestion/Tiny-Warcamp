@@ -88,3 +88,17 @@ static func _point_to_segment_distance(p: Vector2, a: Vector2, b: Vector2) -> fl
 	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
 	return p.distance_to(a + ab * t)
 
+
+# 群疗：对 center 半径 radius 内的存活友军 receive_heal(amount)，返回被治疗者列表。
+static func heal_allies_in_range(allies: Array, center: Vector2, radius: float, amount: int) -> Array:
+	var healed := []
+	for a in allies:
+		if a == null or not is_instance_valid(a) or bool(a.get("is_dead")):
+			continue
+		if a.global_position.distance_to(center) > radius:
+			continue
+		if a.has_method("receive_heal"):
+			a.receive_heal(amount)
+		healed.append(a)
+	return healed
+
