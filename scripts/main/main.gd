@@ -274,7 +274,7 @@ func _save_current_run() -> void:
 func _save_lineup_snapshot() -> void:
 	if not has_node("/root/SnapshotService"):
 		return
-	get_node("/root/SnapshotService").save_latest_lineup(_deployed_entries(), {
+	get_node("/root/SnapshotService").save_latest_lineup(RunController.deployed_entries(), {
 		"wins": wins,
 		"lives": lives,
 		"round_index": round_index,
@@ -527,7 +527,7 @@ func _show_resume_overlay() -> void:
 	var body := "已载入%s存档。\n\n" % _profile_display_text()
 	body += "当前进度：第 %d 轮，胜场 %d/%d，生命 %d，金币 %d。\n" % [round_index, wins, TARGET_WINS, lives, gold]
 	body += "累计得分：%d\n" % total_score
-	body += "当前阵容：%s\n\n" % _entries_summary(_deployed_entries())
+	body += "当前阵容：%s\n\n" % _entries_summary(RunController.deployed_entries())
 	body += "继续会从整备阶段恢复；重新开始会覆盖当前 autosave。"
 	_show_flow("继续战役", body, "继续整备", FLOW_CONTINUE_PREP, "重新开始", FLOW_RESTART_RUN)
 
@@ -560,21 +560,6 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 	if selected.size() == 1 or _field_preview_pos.x >= 0.0:
 		queue_redraw()
-
-func _seed_starting_state() -> void:
-	for id in ["warrior", "pawn", "archer", "tower"]:
-		stash.append(_make_item(id))
-	stash[0]["deployed"] = true
-	stash[0]["pos"] = Vector2(0.40, 0.36)
-	stash[1]["deployed"] = true
-	stash[1]["pos"] = Vector2(0.40, 0.64)
-	stash[2]["deployed"] = true
-	stash[2]["pos"] = Vector2(0.20, 0.36)
-	stash[3]["deployed"] = true
-	stash[3]["pos"] = Vector2(0.12, 0.66)
-
-func _make_item(id: String) -> Dictionary:
-	return {"id": id, "deployed": false, "pos": Vector2(-1.0, -1.0)}
 
 func _roll_shop(first_roll := false) -> void:
 	var old_shop := shop
@@ -638,7 +623,7 @@ func _buy_shop_slot(index: int) -> void:
 		bottom_msg = "请先开始新的一局。"
 		_redraw_all()
 		return
-	if _bench_count() >= STASH_CAPACITY:
+	if RunController.bench_count() >= STASH_CAPACITY:
 		bottom_msg = "暂存区已满，先卖出、合成或上场条目腾位置。"
 		_redraw_all()
 		return
@@ -649,7 +634,7 @@ func _buy_shop_slot(index: int) -> void:
 		_redraw_all()
 		return
 	gold -= cost
-	stash.append(_make_item(id))
+	stash.append(RunController.make_item(id))
 	selected.clear()
 	selected.append(stash.size() - 1)
 	shop[index] = {"id": _random_shop_id(), "locked": false}
@@ -701,7 +686,7 @@ func _combine_indices(a: int, b: int) -> void:
 		pos = stash[second]["pos"]
 	stash.remove_at(second)
 	stash.remove_at(first)
-	var item := _make_item(result)
+	var item := RunController.make_item(result)
 	item["deployed"] = deployed and GameDB.type_for(result) != GameDB.TYPE_MATERIAL
 	item["pos"] = pos
 	stash.append(item)
@@ -746,7 +731,7 @@ func _auto_deploy() -> void:
 		var id := str(stash[i]["id"])
 		if bool(stash[i]["deployed"]) or GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
 			continue
-		if GameDB.type_for(id) == GameDB.TYPE_UNIT and _current_pop() + 1 > _pop_limit():
+		if GameDB.type_for(id) == GameDB.TYPE_UNIT and RunController.current_pop() + 1 > RunController.pop_limit():
 			continue
 		var pos := _find_open_field_pos(id, i)
 		if pos.x < 0.0:
@@ -784,7 +769,7 @@ func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
 		return
 	var occupied := _item_at_point(screen_pos)
 	if occupied >= 0 and (selected.is_empty() or selected.has(occupied)):
-		if _bench_count() >= STASH_CAPACITY:
+		if RunController.bench_count() >= STASH_CAPACITY:
 			bottom_msg = "暂存区已满，先卖出、合成或上场条目后才能撤下。"
 			_redraw_all()
 			return
@@ -807,7 +792,7 @@ func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
 		bottom_msg = "素材不能上场，只能用于合成或卖出。"
 		_redraw_all()
 		return
-	if GameDB.type_for(id) == GameDB.TYPE_UNIT and _current_pop() + 1 > _pop_limit():
+	if GameDB.type_for(id) == GameDB.TYPE_UNIT and RunController.current_pop() + 1 > RunController.pop_limit():
 		bottom_msg = "人口已达上限，建造民居可提升上限。"
 		_redraw_all()
 		return
@@ -955,45 +940,24 @@ func _deploy_nav_cell_walkable(cell: Vector2i, cols: int, rows: int, obstacles: 
 			return false
 	return true
 
-func _current_pop() -> int:
-	var pop := 0
-	for item in stash:
-		if bool(item["deployed"]) and GameDB.type_for(item["id"]) == GameDB.TYPE_UNIT:
-			pop += 1
-	return pop
-
-func _bench_count() -> int:
-	var count := 0
-	for item in stash:
-		if not bool(item["deployed"]):
-			count += 1
-	return count
-
-func _pop_limit() -> int:
-	var limit := BASE_POP
-	for item in stash:
-		if bool(item["deployed"]) and GameDB.type_for(item["id"]) == GameDB.TYPE_BUILDING:
-			limit += int(GameDB.def_for(item["id"]).get("pop_bonus", 0))
-	return limit
-
 func _start_battle() -> void:
 	if run_state != RUN_PLAYING:
 		_show_run_end_overlay()
 		return
-	var player_entries := _deployed_entries()
+	var player_entries := RunController.deployed_entries()
 	if player_entries.is_empty():
 		bottom_msg = "至少部署一个单位或建筑才能开战。"
 		_redraw_all()
 		return
 	_pending_player_entries = player_entries
-	_pending_enemy_entries = _bot_entries_for_wins()
+	_pending_enemy_entries = RunController.bot_entries_for_wins()
 	_show_battle_briefing()
 
 func _show_battle_briefing() -> void:
-	var body := "即将进入：%s / 第 %d 轮\n\n" % [_enemy_wave_name(), round_index]
+	var body := "即将进入：%s / 第 %d 轮\n\n" % [RunController.enemy_wave_name(), round_index]
 	body += "我方上阵：%s\n" % _entries_summary(_pending_player_entries)
 	body += "敌方阵容：%s\n" % _entries_summary(_pending_enemy_entries)
-	body += "战场情报：%s\n\n" % _enemy_scout_text()
+	body += "战场情报：%s\n\n" % RunController.enemy_scout_text()
 	body += "胜利奖励：基础金币 + 胜场奖励 + 3 金，并获得更高战斗分。\n"
 	body += "失败处理：扣 1 命，仍获得保底金币，阵容和资源保留。"
 	_show_flow("战前情报", body, "确认出征", FLOW_CONFIRM_BATTLE, "返回整备", FLOW_CONTINUE_PREP)
@@ -1026,7 +990,7 @@ func _on_battle_result(player_won: bool, _message: String, report := {}) -> void
 	elif run_state == RUN_LOST:
 		bottom_msg = "在第 %d 轮失败，本局结束。最终得分 %d。" % [_last_completed_round, total_score]
 	elif player_won:
-		bottom_msg = "胜利，本场 %d 分，获得 %d 金币。继续强化阵容迎战 %s。" % [last_battle_score, _last_income, _enemy_wave_name()]
+		bottom_msg = "胜利，本场 %d 分，获得 %d 金币。继续强化阵容迎战 %s。" % [last_battle_score, _last_income, RunController.enemy_wave_name()]
 	else:
 		bottom_msg = "失败，本场 %d 分，保底获得 %d 金币。%s" % [last_battle_score, _last_income, _battle_advice_after_loss()]
 	if run_state != RUN_PLAYING:
@@ -1076,7 +1040,7 @@ func _show_run_end_overlay() -> void:
 	body += "剩余生命：%d\n" % lives
 	body += "剩余金币：%d\n" % gold
 	body += "已完成轮次：%d\n\n" % max(0, round_index - 1)
-	body += "最终阵容：%s\n\n" % _entries_summary(_deployed_entries())
+	body += "最终阵容：%s\n\n" % _entries_summary(RunController.deployed_entries())
 	if cleared:
 		body += "通关奖励已经计入总分：剩余生命和金币越多，最终分越高。"
 	else:
@@ -1102,19 +1066,6 @@ func _reset_run() -> void:
 	RunController.reset_run()
 	_run_completion_recorded = false
 
-func _income_for_round(player_won: bool) -> int:
-	return Economy.income_for_round(round_index, wins, win_streak, player_won)
-
-func _fallback_battle_score(player_won: bool) -> int:
-	return 650 if player_won else 180
-
-func _deployed_entries() -> Array:
-	var entries := []
-	for item in stash:
-		if bool(item["deployed"]):
-			entries.append({"id": item["id"], "pos": item["pos"]})
-	return entries
-
 func _entries_summary(entries: Array) -> String:
 	if entries.is_empty():
 		return "无"
@@ -1133,34 +1084,18 @@ func _entries_summary(entries: Array) -> String:
 		text += str(parts[i])
 	return text
 
-func _bot_entries_for_wins() -> Array:
-	var wave := clampi(wins, 0, TARGET_WINS - 1)
-	match wave:
-		0:
-			return [{"id": "pawn", "pos": Vector2(0.34, 0.38)}, {"id": "warrior", "pos": Vector2(0.34, 0.64)}, {"id": "archer", "pos": Vector2(0.16, 0.38)}]
-		1:
-			return [{"id": "warrior", "pos": Vector2(0.38, 0.32)}, {"id": "shield_guard", "pos": Vector2(0.42, 0.62)}, {"id": "archer", "pos": Vector2(0.16, 0.42)}, {"id": "barracks", "pos": Vector2(0.14, 0.72)}]
-		2:
-			return [{"id": "warrior", "pos": Vector2(0.36, 0.34)}, {"id": "lancer", "pos": Vector2(0.55, 0.74)}, {"id": "archer_ii", "pos": Vector2(0.15, 0.38)}, {"id": "tower", "pos": Vector2(0.14, 0.78)}]
-		3:
-			return [{"id": "warrior_ii", "pos": Vector2(0.36, 0.32)}, {"id": "sword_guard", "pos": Vector2(0.43, 0.62)}, {"id": "monk", "pos": Vector2(0.16, 0.62)}, {"id": "war_banner", "pos": Vector2(0.20, 0.38)}, {"id": "tower", "pos": Vector2(0.12, 0.80)}]
-		4:
-			return [{"id": "shield_guard", "pos": Vector2(0.36, 0.30)}, {"id": "heavy_cavalry", "pos": Vector2(0.58, 0.78)}, {"id": "marksman", "pos": Vector2(0.13, 0.36)}, {"id": "great_monastery", "pos": Vector2(0.16, 0.62)}, {"id": "arrow_tower", "pos": Vector2(0.15, 0.16)}]
-		_:
-			return [{"id": "warrior_ii", "pos": Vector2(0.36, 0.28)}, {"id": "shield_guard", "pos": Vector2(0.40, 0.58)}, {"id": "heavy_cavalry", "pos": Vector2(0.60, 0.78)}, {"id": "bishop", "pos": Vector2(0.14, 0.56)}, {"id": "marksman", "pos": Vector2(0.12, 0.32)}, {"id": "elite_barracks", "pos": Vector2(0.16, 0.78)}, {"id": "arrow_tower", "pos": Vector2(0.15, 0.14)}]
-
 func _redraw_all() -> void:
 	_redraw_status()
 	_redraw_shop()
 	_redraw_stash()
 	_redraw_bottom()
-	start_button.disabled = run_state == RUN_PLAYING and _deployed_entries().is_empty()
+	start_button.disabled = run_state == RUN_PLAYING and RunController.deployed_entries().is_empty()
 	if run_state == RUN_WON:
 		start_button.text = "新的一局"
 	elif run_state == RUN_LOST:
 		start_button.text = "重开一局"
 	else:
-		start_button.text = "开战 ▶ %s" % _enemy_wave_name()
+		start_button.text = "开战 ▶ %s" % RunController.enemy_wave_name()
 	reroll_button.disabled = run_state != RUN_PLAYING
 	auto_button.disabled = run_state != RUN_PLAYING
 	var can_combine := selected.size() == 2 and GameDB.find_recipe(stash[selected[0]]["id"], stash[selected[1]]["id"]) != ""
@@ -1171,7 +1106,7 @@ func _redraw_all() -> void:
 
 func _redraw_status() -> void:
 	status_label.text = "金 %d    命 %d    胜场 %d/%d    分 %d    人口 %d/%d    暂存 %d/%d" % [
-		gold, lives, wins, TARGET_WINS, total_score, _current_pop(), _pop_limit(), _bench_count(), STASH_CAPACITY
+		gold, lives, wins, TARGET_WINS, total_score, RunController.current_pop(), RunController.pop_limit(), RunController.bench_count(), STASH_CAPACITY
 	]
 	var state_text := ""
 	if run_state == RUN_WON:
@@ -1179,7 +1114,7 @@ func _redraw_status() -> void:
 	elif run_state == RUN_LOST:
 		state_text = "（已结束）"
 	round_label.text = "第 %d 轮 %s" % [round_index, state_text]
-	intel_label.text = "情报：%s" % _enemy_scout_text()
+	intel_label.text = "情报：%s" % RunController.enemy_scout_text()
 
 func _redraw_bottom() -> void:
 	if bottom_msg != "":
@@ -1193,13 +1128,13 @@ func _guidance_text() -> String:
 		return "本局胜利结束，最终得分 %d。可以开启新的一局。" % total_score
 	if run_state == RUN_LOST:
 		return "本局失败结束，最终得分 %d。重开后会回到第 1 轮。" % total_score
-	if _current_pop() < _pop_limit() and _has_undeployed_unit():
+	if RunController.current_pop() < RunController.pop_limit() and _has_undeployed_unit():
 		return "人口还没满，把阵容里的士兵拖到营地空位上场。"
 	if _has_ready_combo():
 		return "阵容里有可合成组合，选中两个条目后点击合成。"
 	if _has_idle_material():
 		return "素材不能上场，需要和对应单位或建筑合成。"
-	if _deployed_entries().is_empty():
+	if RunController.deployed_entries().is_empty():
 		return "至少部署一个单位或建筑后才能开战。"
 	return "阵型已就绪。检查前排、后排和建筑范围后开战。"
 func _has_undeployed_unit() -> bool:
@@ -1359,7 +1294,7 @@ func _make_shop_card(id: String, index: int, locked := false, recipe_note := "",
 	var buy := Button.new()
 	buy.text = "购买 %d" % GameDB.cost_for(id)
 	buy.custom_minimum_size = Vector2(0, 28)
-	buy.disabled = gold < GameDB.cost_for(id) or _bench_count() >= STASH_CAPACITY
+	buy.disabled = gold < GameDB.cost_for(id) or RunController.bench_count() >= STASH_CAPACITY
 	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buy.pressed.connect(_buy_shop_slot.bind(index))
 	_style_button(buy, UI_GREEN.darkened(0.10))
@@ -1548,7 +1483,7 @@ func _field_can_drop(at_position: Vector2, data) -> bool:
 	if str(data.get("source")) == "field":
 		moving_index = int(data["index"])
 	var ok := _can_place_item(id, fp, moving_index)
-	if str(data.get("source")) == "stash" and GameDB.type_for(id) == GameDB.TYPE_UNIT and _current_pop() + 1 > _pop_limit():
+	if str(data.get("source")) == "stash" and GameDB.type_for(id) == GameDB.TYPE_UNIT and RunController.current_pop() + 1 > RunController.pop_limit():
 		ok = false
 	_drag_id = id
 	_field_preview_pos = fp
@@ -1577,7 +1512,7 @@ func _field_drop(at_position: Vector2, data) -> void:
 	_redraw_all()
 
 func _stash_can_drop(_at_position: Vector2, data) -> bool:
-	return typeof(data) == TYPE_DICTIONARY and str(data.get("source")) == "field" and _bench_count() < STASH_CAPACITY
+	return typeof(data) == TYPE_DICTIONARY and str(data.get("source")) == "field" and RunController.bench_count() < STASH_CAPACITY
 
 func _stash_drop(_at_position: Vector2, data) -> void:
 	if typeof(data) == TYPE_DICTIONARY:
@@ -1604,7 +1539,7 @@ func _card_can_drop(_at_position: Vector2, data, index: int) -> bool:
 		return false
 	var src := str(data.get("source"))
 	if src == "field":
-		return _bench_count() < STASH_CAPACITY
+		return RunController.bench_count() < STASH_CAPACITY
 	if src == "stash":
 		var from := int(data["index"])
 		if from == index:
@@ -1623,7 +1558,7 @@ func _card_drop(_at_position: Vector2, data, index: int) -> void:
 func _withdraw_index(idx: int) -> void:
 	if idx < 0 or idx >= stash.size():
 		return
-	if _bench_count() >= STASH_CAPACITY:
+	if RunController.bench_count() >= STASH_CAPACITY:
 		bottom_msg = "暂存区已满，先卖出、合成或上场条目后才能撤下。"
 		_redraw_all()
 		return
@@ -1826,7 +1761,7 @@ func _battle_advice_after_loss() -> String:
 	var cause := str(_last_report.get("loss_cause", ""))
 	if cause != "":
 		return cause
-	if _current_pop() < _pop_limit():
+	if RunController.current_pop() < RunController.pop_limit():
 		return "失败。还有空余人口没用，战前多上几个士兵。"
 	if _count_deployed_type(GameDB.TYPE_UNIT) < 3:
 		return "失败。士兵太少，光靠建筑守不住。"
@@ -1835,40 +1770,6 @@ func _battle_advice_after_loss() -> String:
 	if _enemy_has("lancer"):
 		return "失败。敌方枪骑威胁后排，注意保护侧翼。"
 	return "失败。试着把前排前压，或合成更强单位。"
-
-func _enemy_scout_text() -> String:
-	var entries := _bot_entries_for_wins()
-	var has_lancer := false
-	var has_tower := false
-	var has_healer := false
-	var has_spawner := false
-	var ranged := 0
-	for entry in entries:
-		var id := str(entry["id"])
-		if id.contains("lancer"):
-			has_lancer = true
-		if id.contains("tower"):
-			has_tower = true
-		if id.contains("monk") or id == "bishop" or id.contains("monastery"):
-			has_healer = true
-		if id.contains("barracks"):
-			has_spawner = true
-		if id.contains("archer") or id.contains("marksman"):
-			ranged += 1
-	if has_lancer:
-		return "敌方有侧翼突袭"
-	if has_healer:
-		return "敌方有治疗续航"
-	if has_spawner:
-		return "敌方会持续增援"
-	if has_tower:
-		return "敌方有建筑防线"
-	if ranged >= 1:
-		return "敌方远程较多"
-	return "敌方以近战为主"
-
-func _enemy_wave_name() -> String:
-	return "第 %d 波" % clampi(wins + 1, 1, TARGET_WINS)
 
 func _count_deployed_type(type: String) -> int:
 	var count := 0
@@ -1884,7 +1785,7 @@ func _has_deployed(id: String) -> bool:
 	return false
 
 func _enemy_has(fragment: String) -> bool:
-	for entry in _bot_entries_for_wins():
+	for entry in RunController.bot_entries_for_wins():
 		if str(entry["id"]).contains(fragment):
 			return true
 	return false
