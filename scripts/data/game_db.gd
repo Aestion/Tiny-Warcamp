@@ -5,65 +5,59 @@ const TYPE_UNIT := "unit"
 const TYPE_BUILDING := "building"
 const TYPE_MATERIAL := "material"
 
-const UNITS := {
-	"pawn": {"name": "Pawn", "cost": 2, "hp": 55, "damage": 6, "range": 30.0, "speed": 70.0, "cooldown": 0.95, "pop": 1, "blue": "res://art/tiny_swords/units/blue/pawn_idle.png", "red": "res://art/tiny_swords/units/red/pawn_idle.png"},
-	"warrior": {"name": "Warrior", "cost": 4, "hp": 115, "damage": 11, "range": 32.0, "speed": 56.0, "cooldown": 1.05, "pop": 1, "blue": "res://art/tiny_swords/units/blue/warrior_idle.png", "red": "res://art/tiny_swords/units/red/warrior_idle.png"},
-	"archer": {"name": "Archer", "cost": 4, "hp": 45, "damage": 8, "range": 180.0, "speed": 52.0, "cooldown": 1.15, "pop": 1, "blue": "res://art/tiny_swords/units/blue/archer_idle.png", "red": "res://art/tiny_swords/units/red/archer_idle.png"},
-	"lancer": {"name": "Lancer", "cost": 5, "hp": 75, "damage": 15, "range": 34.0, "speed": 82.0, "cooldown": 1.2, "pop": 1, "blue": "res://art/tiny_swords/units/blue/lancer_idle.png", "red": "res://art/tiny_swords/units/red/lancer_idle.png"},
-	"monk": {"name": "Monk", "cost": 5, "hp": 60, "damage": 0, "heal": 10, "range": 140.0, "speed": 54.0, "cooldown": 1.1, "pop": 1, "blue": "res://art/tiny_swords/units/blue/monk_idle.png", "red": "res://art/tiny_swords/units/red/monk_idle.png"},
-	"pawn_ii": {"name": "Pawn II", "cost": 4, "hp": 78, "damage": 8, "range": 30.0, "speed": 72.0, "cooldown": 0.9, "pop": 1, "blue": "res://art/tiny_swords/units/blue/pawn_idle.png", "red": "res://art/tiny_swords/units/red/pawn_idle.png", "mechanics": {"on_death": {"type": "splash", "radius": 55.0, "damage": 6}}},
-	"warrior_ii": {"name": "Warrior II", "cost": 7, "hp": 155, "damage": 14, "range": 32.0, "speed": 58.0, "cooldown": 1.0, "pop": 1, "blue": "res://art/tiny_swords/units/blue/warrior_idle.png", "red": "res://art/tiny_swords/units/red/warrior_idle.png", "mechanics": {"low_hp_defense": {"threshold": 0.4, "reduction": 0.4}}},
-	"archer_ii": {"name": "Archer II", "cost": 7, "hp": 62, "damage": 11, "range": 190.0, "speed": 54.0, "cooldown": 1.05, "pop": 1, "blue": "res://art/tiny_swords/units/blue/archer_idle.png", "red": "res://art/tiny_swords/units/red/archer_idle.png", "mechanics": {"attack_boost": {"period": 4, "mult": 2.0}}},
-	"lancer_ii": {"name": "Lancer II", "cost": 8, "hp": 100, "damage": 19, "range": 34.0, "speed": 88.0, "cooldown": 1.08, "pop": 1, "blue": "res://art/tiny_swords/units/blue/lancer_idle.png", "red": "res://art/tiny_swords/units/red/lancer_idle.png", "mechanics": {"charge": {"dash": 60.0, "stun": 0.6}}},
-	"monk_ii": {"name": "Monk II", "cost": 8, "hp": 82, "damage": 0, "heal": 14, "range": 150.0, "speed": 56.0, "cooldown": 1.0, "pop": 1, "blue": "res://art/tiny_swords/units/blue/monk_idle.png", "red": "res://art/tiny_swords/units/red/monk_idle.png", "mechanics": {"heal_shield": {"ratio": 0.5}}},
-	"shield_guard": {"name": "Shield Guard", "cost": 6, "hp": 145, "damage": 6, "range": 30.0, "speed": 58.0, "cooldown": 1.0, "pop": 1, "blue": "res://art/tiny_swords/units/blue/pawn_idle.png", "red": "res://art/tiny_swords/units/red/pawn_idle.png", "mechanics": {"taunt": {"radius": 120.0}, "damage_reduction": 0.3}},
-	"sword_guard": {"name": "Sword Guard", "cost": 7, "hp": 125, "damage": 18, "range": 32.0, "speed": 60.0, "cooldown": 0.95, "pop": 1, "blue": "res://art/tiny_swords/units/blue/warrior_idle.png", "red": "res://art/tiny_swords/units/red/warrior_idle.png", "mechanics": {"on_kill_reset_cooldown": true}},
-	"marksman": {"name": "Marksman", "cost": 7, "hp": 48, "damage": 11, "range": 240.0, "speed": 52.0, "cooldown": 1.05, "pop": 1, "blue": "res://art/tiny_swords/units/blue/archer_idle.png", "red": "res://art/tiny_swords/units/red/archer_idle.png", "mechanics": {"pierce": {"width": 24.0}}},
-	"heavy_cavalry": {"name": "Heavy Cavalry", "cost": 8, "hp": 95, "damage": 22, "range": 34.0, "speed": 96.0, "cooldown": 1.05, "pop": 1, "blue": "res://art/tiny_swords/units/blue/lancer_idle.png", "red": "res://art/tiny_swords/units/red/lancer_idle.png", "mechanics": {"knockback": {"dist": 50.0, "stun": 0.4}}},
-	"bishop": {"name": "Bishop", "cost": 8, "hp": 70, "damage": 0, "heal": 18, "range": 170.0, "speed": 54.0, "cooldown": 0.9, "pop": 1, "blue": "res://art/tiny_swords/units/blue/monk_idle.png", "red": "res://art/tiny_swords/units/red/monk_idle.png", "mechanics": {"group_heal": true, "heal_shield": {"ratio": 0.5}}},
-}
+# 数据从 res://data/*.json 加载（_static_init 类加载时跑一次）。
+# facade 不变：UNITS/BUILDINGS/MATERIALS 仍是 Dictionary，RECIPES 仍是 Array。
+static var UNITS: Dictionary = {}
+static var BUILDINGS: Dictionary = {}
+static var MATERIALS: Dictionary = {}
+static var RECIPES: Array = []
+static var _SHOP_POOL: Array[String] = []
 
-const BUILDINGS := {
-	"tower": {"name": "Tower", "cost": 5, "hp": 170, "damage": 10, "range": 210.0, "cooldown": 1.0, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/tower.png", "red": "res://art/tiny_swords/buildings/red/tower.png"},
-	"barracks": {"name": "Barracks", "cost": 6, "hp": 210, "spawn": "pawn", "spawn_time": 8.0, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/barracks.png", "red": "res://art/tiny_swords/buildings/red/barracks.png"},
-	"banner": {"name": "Banner", "cost": 4, "hp": 110, "buff_radius": 150.0, "buff_damage": 3, "size": Vector2i(1, 2), "blue": "res://art/tiny_swords/buildings/blue/banner.png", "red": "res://art/tiny_swords/buildings/red/banner.png"},
-	"monastery": {"name": "Monastery", "cost": 6, "hp": 190, "heal": 9, "range": 170.0, "cooldown": 1.5, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/monastery.png", "red": "res://art/tiny_swords/buildings/red/monastery.png"},
-	"house": {"name": "House", "cost": 4, "hp": 130, "pop_bonus": 2, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/house.png", "red": "res://art/tiny_swords/buildings/red/house.png"},
-	"arrow_tower": {"name": "Arrow Tower", "cost": 7, "hp": 190, "damage": 12, "range": 270.0, "cooldown": 0.9, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/tower.png", "red": "res://art/tiny_swords/buildings/red/tower.png", "mechanics": {"multishot": {"targets": 2}}},
-	"elite_barracks": {"name": "Elite Barracks", "cost": 8, "hp": 230, "spawn": "warrior", "spawn_time": 10.0, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/barracks.png", "red": "res://art/tiny_swords/buildings/red/barracks.png"},
-	"war_banner": {"name": "War Banner", "cost": 6, "hp": 130, "buff_radius": 210.0, "buff_damage": 5, "size": Vector2i(1, 2), "blue": "res://art/tiny_swords/buildings/blue/banner.png", "red": "res://art/tiny_swords/buildings/red/banner.png"},
-	"great_monastery": {"name": "Great Monastery", "cost": 8, "hp": 220, "heal": 14, "range": 220.0, "cooldown": 1.25, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/monastery.png", "red": "res://art/tiny_swords/buildings/red/monastery.png", "mechanics": {"group_heal": true}},
-	"house_ii": {"name": "House II", "cost": 6, "hp": 165, "pop_bonus": 4, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/house.png", "red": "res://art/tiny_swords/buildings/red/house.png"},
-	"house_iii": {"name": "House III", "cost": 8, "hp": 200, "pop_bonus": 6, "size": Vector2i(2, 2), "blue": "res://art/tiny_swords/buildings/blue/house.png", "red": "res://art/tiny_swords/buildings/red/house.png"},
-}
+static func _static_init() -> void:
+	UNITS = _load_dict("res://data/units.json")
+	BUILDINGS = _load_buildings()
+	MATERIALS = _load_dict("res://data/materials.json")
+	RECIPES = _load_recipes()
+	_SHOP_POOL = _load_shop_pool()
 
-const MATERIALS := {
-	"blade": {"name": "Blade", "cost": 2, "icon": "res://art/tiny_swords/materials/blade.png"},
-	"armor": {"name": "Armor", "cost": 2, "icon": "res://art/tiny_swords/materials/armor.png"},
-	"arrow": {"name": "Arrow", "cost": 2, "icon": "res://art/tiny_swords/materials/arrow.png"},
-	"medicine": {"name": "Medicine", "cost": 2, "icon": "res://art/tiny_swords/materials/medicine.png"},
-	"banner_mat": {"name": "War Flag", "cost": 2, "icon": "res://art/tiny_swords/materials/banner_mat.png"},
-	"stone": {"name": "Stone", "cost": 2, "icon": "res://art/tiny_swords/materials/stone.png"},
-}
+static func _load_dict(path: String) -> Dictionary:
+	var txt := FileAccess.get_file_as_string(path)
+	if txt.is_empty():
+		push_error("GameDB: failed to load %s" % path)
+		return {}
+	var parsed = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_error("GameDB: %s not a dict" % path)
+		return {}
+	return parsed
 
-const RECIPES := [
-	{"a": "pawn", "b": "pawn", "result": "pawn_ii"},
-	{"a": "warrior", "b": "warrior", "result": "warrior_ii"},
-	{"a": "archer", "b": "archer", "result": "archer_ii"},
-	{"a": "lancer", "b": "lancer", "result": "lancer_ii"},
-	{"a": "monk", "b": "monk", "result": "monk_ii"},
-	{"a": "pawn", "b": "armor", "result": "shield_guard"},
-	{"a": "warrior", "b": "blade", "result": "sword_guard"},
-	{"a": "archer", "b": "arrow", "result": "marksman"},
-	{"a": "lancer", "b": "banner_mat", "result": "heavy_cavalry"},
-	{"a": "monk", "b": "medicine", "result": "bishop"},
-	{"a": "tower", "b": "arrow", "result": "arrow_tower"},
-	{"a": "barracks", "b": "blade", "result": "elite_barracks"},
-	{"a": "banner", "b": "banner_mat", "result": "war_banner"},
-	{"a": "monastery", "b": "medicine", "result": "great_monastery"},
-	{"a": "house", "b": "stone", "result": "house_ii"},
-	{"a": "house_ii", "b": "stone", "result": "house_iii"},
-]
+static func _load_buildings() -> Dictionary:
+	var d := _load_dict("res://data/buildings.json")
+	for id in d.keys():
+		var s = d[id].get("size")
+		if typeof(s) == TYPE_DICTIONARY:
+			d[id]["size"] = Vector2i(int(s["x"]), int(s["y"]))
+	return d
+
+static func _load_recipes() -> Array:
+	var txt := FileAccess.get_file_as_string("res://data/recipes.json")
+	if txt.is_empty():
+		push_error("GameDB: failed to load recipes.json")
+		return []
+	var parsed = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_ARRAY:
+		push_error("GameDB: recipes.json not an array")
+		return []
+	return parsed
+
+static func _load_shop_pool() -> Array[String]:
+	var txt := FileAccess.get_file_as_string("res://data/shop_pool.json")
+	var parsed = JSON.parse_string(txt)
+	var pool: Array[String] = []
+	if typeof(parsed) == TYPE_ARRAY:
+		for id in parsed:
+			pool.append(str(id))
+	return pool
 
 static func type_for(id: String) -> String:
 	if UNITS.has(id):
@@ -123,10 +117,7 @@ static func recipes_for(id: String) -> Array:
 	return matches
 
 static func shop_pool() -> Array[String]:
-	var pool: Array[String] = []
-	for id in ["pawn", "warrior", "archer", "lancer", "monk", "tower", "barracks", "banner", "monastery", "house", "blade", "armor", "arrow", "medicine", "banner_mat", "stone"]:
-		pool.append(id)
-	return pool
+	return _SHOP_POOL
 
 # 商店加权：wins<2 时均匀(10)；wins>=2 时 pawn 降价(7)、高级兵/兵营/修道院提价(14)。
 static func shop_weight_for(id: String, wins: int) -> int:
