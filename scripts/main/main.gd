@@ -4,6 +4,7 @@ const BattleScene := preload("res://scenes/battle/battle_scene.tscn")
 const Economy = preload("res://scripts/run/economy.gd")
 const CardHelpers = preload("res://scripts/ui/card_helpers.gd")
 const ShopPanelUI = preload("res://scripts/ui/shop_panel_ui.gd")
+const DeployGeometry = preload("res://scripts/ui/deploy_geometry.gd")
 
 const STASH_CAPACITY := 10
 const BASE_POP := 6
@@ -54,6 +55,7 @@ const DEPLOY_NAV_CLEARANCE := 5.0
 
 var rng := RandomNumberGenerator.new()
 var _shop_panel_ui
+var _geometry
 var gold: int:
 	get: return _run_controller().gold
 	set(value): _run_controller().gold = value
@@ -127,7 +129,8 @@ func _run_controller():
 
 func _ready() -> void:
 	rng.randomize()
-	deploy_rect = _battle_rect_to_prep(BLUE_BATTLE_DEPLOY_RECT)
+	deploy_rect = DeployGeometry.battle_rect_to_prep(BLUE_BATTLE_DEPLOY_RECT)
+	_geometry = DeployGeometry.new(deploy_rect, _run_controller())
 	_initialize_account_services()
 	_apply_ui_style()
 	_build_flow_overlay()
@@ -627,23 +630,7 @@ func _auto_deploy() -> void:
 	_redraw_all()
 
 func _find_open_field_pos(id: String, moving_index: int) -> Vector2:
-	var candidates := [
-		Vector2(0.18, 0.32), Vector2(0.18, 0.68),
-		Vector2(0.34, 0.28), Vector2(0.34, 0.50), Vector2(0.34, 0.72),
-		Vector2(0.52, 0.34), Vector2(0.52, 0.66),
-		Vector2(0.68, 0.42), Vector2(0.68, 0.60),
-		Vector2(0.82, 0.50),
-	]
-	if GameDB.type_for(id) == GameDB.TYPE_BUILDING:
-		candidates = [
-			Vector2(0.14, 0.30), Vector2(0.14, 0.70),
-			Vector2(0.32, 0.26), Vector2(0.32, 0.74),
-			Vector2(0.52, 0.50), Vector2(0.70, 0.36), Vector2(0.70, 0.64),
-		]
-	for candidate in candidates:
-		if _can_place_item(id, candidate, moving_index):
-			return candidate
-	return Vector2(-1.0, -1.0)
+	return _geometry.find_open_field_pos(id, moving_index)
 
 func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
 	if run_state != RUN_PLAYING:
@@ -690,138 +677,40 @@ func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
 	_redraw_all()
 
 func _item_at_point(screen_pos: Vector2) -> int:
-	var best := -1
-	var best_distance := INF
-	for i in stash.size():
-		if bool(stash[i]["deployed"]):
-			var center := _field_pos_to_screen(stash[i]["pos"])
-			var id := str(stash[i]["id"])
-			var distance := screen_pos.distance_to(center)
-			if _footprint_contains_point(id, center, screen_pos) and distance < best_distance:
-				best = i
-				best_distance = distance
-	return best
+	return _geometry.item_at_point(screen_pos)
 
 func _can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
-	_last_placement_error = ""
-	var center := _field_pos_to_screen(field_pos)
-	var bounds := _footprint_bounds(id, center)
-	if bounds.position.x < deploy_rect.position.x or bounds.end.x > deploy_rect.end.x:
-		_last_placement_error = "%s 超出部署区边界。" % CardHelpers.cn(id)
-		return false
-	if bounds.position.y < deploy_rect.position.y or bounds.end.y > deploy_rect.end.y:
-		_last_placement_error = "%s 超出部署区边界。" % CardHelpers.cn(id)
-		return false
-	for i in stash.size():
-		if i == moving_index or not bool(stash[i]["deployed"]):
-			continue
-		var other_id := str(stash[i]["id"])
-		var other_center := _field_pos_to_screen(stash[i]["pos"])
-		if _footprints_overlap(id, center, other_id, other_center):
-			_last_placement_error = "%s 会和 %s 重叠。" % [CardHelpers.cn(id), CardHelpers.cn(other_id)]
-			return false
-	if GameDB.type_for(id) == GameDB.TYPE_BUILDING and not _deployment_path_is_open(id, center, moving_index):
-		_last_placement_error = "%s 会封闭核心基地通往战场的道路。" % CardHelpers.cn(id)
-		return false
-	return true
+	return _geometry.can_place_item(id, field_pos, moving_index)
 
 func _placement_failure_text(default_text: String) -> String:
-	return _last_placement_error if _last_placement_error != "" else default_text
+	return _geometry.placement_failure_text(default_text)
 
 func _placement_radius_for(id: String) -> float:
-	var size := _footprint_size_screen(id)
-	return maxf(size.x, size.y) * 0.5
+	return _geometry.placement_radius_for(id)
 
 func _footprint_size_screen(id: String) -> Vector2:
-	var world_size := GameDB.footprint_size_for(id)
-	return Vector2(
-		world_size.x / BATTLE_VIEW_SIZE.x * MAP_RECT.size.x,
-		world_size.y / BATTLE_VIEW_SIZE.y * MAP_RECT.size.y
-	)
+	return _geometry.footprint_size_screen(id)
 
 func _footprint_bounds(id: String, center: Vector2) -> Rect2:
-	var size := _footprint_size_screen(id)
-	return Rect2(center - size * 0.5, size)
+	return _geometry.footprint_bounds(id, center)
 
 func _footprint_contains_point(id: String, center: Vector2, point: Vector2) -> bool:
-	var size := _footprint_size_screen(id)
-	if GameDB.footprint_shape_for(id) == "circle":
-		return center.distance_to(point) <= size.x * 0.5
-	return _footprint_bounds(id, center).has_point(point)
+	return _geometry.footprint_contains_point(id, center, point)
 
 func _footprints_overlap(id_a: String, center_a: Vector2, id_b: String, center_b: Vector2) -> bool:
-	var padding := 4.0
-	var shape_a := GameDB.footprint_shape_for(id_a)
-	var shape_b := GameDB.footprint_shape_for(id_b)
-	var size_a := _footprint_size_screen(id_a)
-	var size_b := _footprint_size_screen(id_b)
-	if shape_a == "circle" and shape_b == "circle":
-		return center_a.distance_to(center_b) < size_a.x * 0.5 + size_b.x * 0.5 + padding
-	if shape_a == "rect" and shape_b == "rect":
-		return _footprint_bounds(id_a, center_a).grow(padding).intersects(_footprint_bounds(id_b, center_b), true)
-	if shape_a == "circle":
-		return _circle_rect_overlap(center_a, size_a.x * 0.5 + padding, _footprint_bounds(id_b, center_b))
-	return _circle_rect_overlap(center_b, size_b.x * 0.5 + padding, _footprint_bounds(id_a, center_a))
+	return _geometry.footprints_overlap(id_a, center_a, id_b, center_b)
 
 func _circle_rect_overlap(circle_center: Vector2, radius: float, rect: Rect2) -> bool:
-	var closest := Vector2(
-		clampf(circle_center.x, rect.position.x, rect.end.x),
-		clampf(circle_center.y, rect.position.y, rect.end.y)
-	)
-	return circle_center.distance_to(closest) <= radius
+	return _geometry.circle_rect_overlap(circle_center, radius, rect)
 
 func _deployment_path_is_open(candidate_id := "", candidate_center := Vector2.ZERO, moving_index := -1) -> bool:
-	var obstacles := _deployment_obstacle_rects(candidate_id, candidate_center, moving_index)
-	var cols := maxi(2, int(ceil(deploy_rect.size.x / DEPLOY_NAV_SAMPLE)) + 1)
-	var rows := maxi(2, int(ceil(deploy_rect.size.y / DEPLOY_NAV_SAMPLE)) + 1)
-	var queue: Array[Vector2i] = []
-	var visited := {}
-	for row in range(rows):
-		var cell := Vector2i(0, row)
-		if _deploy_nav_cell_walkable(cell, cols, rows, obstacles):
-			queue.append(cell)
-			visited[cell] = true
-	var head := 0
-	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	while head < queue.size():
-		var cell: Vector2i = queue[head]
-		head += 1
-		if cell.x >= cols - 1:
-			return true
-		for dir in dirs:
-			var next: Vector2i = cell + dir
-			if next.x < 0 or next.y < 0 or next.x >= cols or next.y >= rows:
-				continue
-			if visited.has(next):
-				continue
-			if not _deploy_nav_cell_walkable(next, cols, rows, obstacles):
-				continue
-			visited[next] = true
-			queue.append(next)
-	return false
+	return _geometry.deployment_path_is_open(candidate_id, candidate_center, moving_index)
 
 func _deployment_obstacle_rects(candidate_id: String, candidate_center: Vector2, moving_index: int) -> Array[Rect2]:
-	var obstacles: Array[Rect2] = []
-	for i in stash.size():
-		if i == moving_index or not bool(stash[i]["deployed"]):
-			continue
-		var id := str(stash[i]["id"])
-		if GameDB.type_for(id) != GameDB.TYPE_BUILDING:
-			continue
-		obstacles.append(_footprint_bounds(id, _field_pos_to_screen(stash[i]["pos"])).grow(DEPLOY_NAV_CLEARANCE))
-	if candidate_id != "" and GameDB.type_for(candidate_id) == GameDB.TYPE_BUILDING:
-		obstacles.append(_footprint_bounds(candidate_id, candidate_center).grow(DEPLOY_NAV_CLEARANCE))
-	return obstacles
+	return _geometry.deployment_obstacle_rects(candidate_id, candidate_center, moving_index)
 
 func _deploy_nav_cell_walkable(cell: Vector2i, cols: int, rows: int, obstacles: Array[Rect2]) -> bool:
-	var pos := Vector2(
-		lerpf(deploy_rect.position.x, deploy_rect.end.x, float(cell.x) / float(maxi(cols - 1, 1))),
-		lerpf(deploy_rect.position.y, deploy_rect.end.y, float(cell.y) / float(maxi(rows - 1, 1)))
-	)
-	for obstacle in obstacles:
-		if obstacle.has_point(pos):
-			return false
-	return true
+	return _geometry.deploy_nav_cell_walkable(cell, cols, rows, obstacles)
 
 func _start_battle() -> void:
 	if run_state != RUN_PLAYING:
@@ -1371,12 +1260,7 @@ func _draw_footprint(id: String, center: Vector2, fill: Color, outline: Color, o
 		draw_rect(rect, outline, false, outline_width)
 
 func _prep_effect_radius_for(id: String) -> float:
-	var def := GameDB.def_for(id)
-	if def.has("range"):
-		return clampf(float(def["range"]) * 0.26, 30.0, 74.0)
-	if def.has("buff_radius"):
-		return clampf(float(def["buff_radius"]) * 0.26, 30.0, 70.0)
-	return 0.0
+	return _geometry.prep_effect_radius_for(id)
 
 func _draw_static_texture(path: String, rect: Rect2) -> void:
 	var texture: Texture2D = load(path)
@@ -1424,25 +1308,19 @@ func _draw_tiled_texture(path: String, area: Rect2, tile_size: Vector2, modulate
 		y += tile_size.y
 
 func _field_pos_to_screen(field_pos: Vector2) -> Vector2:
-	return deploy_rect.position + Vector2(field_pos.x * deploy_rect.size.x, field_pos.y * deploy_rect.size.y)
+	return _geometry.field_pos_to_screen(field_pos)
 
 func _battle_point_to_prep(point: Vector2) -> Vector2:
-	return MAP_RECT.position + Vector2(point.x / BATTLE_VIEW_SIZE.x * MAP_RECT.size.x, point.y / BATTLE_VIEW_SIZE.y * MAP_RECT.size.y)
+	return DeployGeometry.battle_point_to_prep(point)
 
 func _battle_rect_to_prep(rect: Rect2) -> Rect2:
-	var pos := _battle_point_to_prep(rect.position)
-	var end := _battle_point_to_prep(rect.end)
-	return Rect2(pos, end - pos)
+	return DeployGeometry.battle_rect_to_prep(rect)
 
 func _screen_to_field_pos(screen_pos: Vector2) -> Vector2:
-	var local := screen_pos - deploy_rect.position
-	return Vector2(
-		clampf(local.x / deploy_rect.size.x, 0.0, 1.0),
-		clampf(local.y / deploy_rect.size.y, 0.0, 1.0)
-	)
+	return _geometry.screen_to_field_pos(screen_pos)
 
 func _is_in_deploy_area(screen_pos: Vector2) -> bool:
-	return deploy_rect.has_point(screen_pos)
+	return _geometry.is_in_deploy_area(screen_pos)
 
 func _battle_advice_after_loss() -> String:
 	var cause := str(_last_report.get("loss_cause", ""))
