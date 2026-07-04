@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+RunController="*res://scripts/run/run_controller.gd"
 PlatformServices="*res://scripts/platform/platform_services.gd"
 ProfileService="*res://scripts/profile/profile_service.gd"
 SaveService="*res://scripts/save/save_service.gd"

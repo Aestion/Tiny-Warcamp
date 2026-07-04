@@ -1,4 +1,3 @@
-class_name RunController
 extends Node
 
 signal state_changed()
