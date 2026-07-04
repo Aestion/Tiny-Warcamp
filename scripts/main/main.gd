@@ -61,30 +61,60 @@ const CN_NAMES := {
 @onready var field_zone: Control = $PrepUI/FieldZone
 
 var rng := RandomNumberGenerator.new()
-var gold := STARTING_GOLD
-var lives := STARTING_LIVES
-var wins := 0
-var win_streak := 0
-var round_index := 1
-var total_score := 0
-var last_battle_score := 0
-var stash: Array[Dictionary] = []
-var shop: Array[Dictionary] = []
-var selected: Array[int] = []
+var gold: int:
+	get: return RunController.gold
+	set(value): RunController.gold = value
+var lives: int:
+	get: return RunController.lives
+	set(value): RunController.lives = value
+var wins: int:
+	get: return RunController.wins
+	set(value): RunController.wins = value
+var win_streak: int:
+	get: return RunController.win_streak
+	set(value): RunController.win_streak = value
+var round_index: int:
+	get: return RunController.round_index
+	set(value): RunController.round_index = value
+var total_score: int:
+	get: return RunController.total_score
+	set(value): RunController.total_score = value
+var last_battle_score: int:
+	get: return RunController.last_battle_score
+	set(value): RunController.last_battle_score = value
+var stash: Array[Dictionary]:
+	get: return RunController.stash
+	set(value): RunController.stash = value
+var shop: Array[Dictionary]:
+	get: return RunController.shop
+	set(value): RunController.shop = value
+var selected: Array[int]:
+	get: return RunController.selected
+	set(value): RunController.selected = value
 var active_battle: Node
 var deploy_rect := Rect2()
 var bottom_msg := ""
-var run_state := RUN_PLAYING
+var run_state: String:
+	get: return RunController.run_state
+	set(value): RunController.run_state = value
 var _field_preview_pos := Vector2(-1.0, -1.0)
 var _field_preview_valid := false
 var _drag_id := ""
 var _terrain_texture_cache: Texture2D
 var _pending_player_entries: Array = []
 var _pending_enemy_entries: Array = []
-var _last_income := 0
-var _last_completed_round := 0
-var _last_result_won := false
-var _last_report := {}
+var _last_income: int:
+	get: return RunController.last_income
+	set(value): RunController.last_income = value
+var _last_completed_round: int:
+	get: return RunController.last_completed_round
+	set(value): RunController.last_completed_round = value
+var _last_result_won: bool:
+	get: return RunController.last_result_won
+	set(value): RunController.last_result_won = value
+var _last_report: Dictionary:
+	get: return RunController.last_report
+	set(value): RunController.last_report = value
 var _last_placement_error := ""
 var _current_profile := {}
 var _autosave_enabled := false
@@ -110,6 +140,7 @@ func _ready() -> void:
 	combine_button.pressed.connect(_combine_selected)
 	sell_button.pressed.connect(_sell_selected)
 	start_button.pressed.connect(_start_battle)
+	RunController.state_changed.connect(_redraw_all)
 	field_zone.set_drag_forwarding(_field_get_drag_data, _field_can_drop, _field_drop)
 	stash_panel.set_drag_forwarding(Callable(), _stash_can_drop, _stash_drop)
 	sell_button.set_drag_forwarding(Callable(), _sell_can_drop, _sell_drop)
@@ -123,7 +154,7 @@ func _ready() -> void:
 		else:
 			_show_run_end_overlay()
 	else:
-		_seed_starting_state()
+		RunController.seed_starting_state()
 		_roll_shop(true)
 		bottom_msg = "侦察敌情，调整阵型，然后开战。"
 		_redraw_all()
@@ -989,32 +1020,15 @@ func _on_battle_result(player_won: bool, _message: String, report := {}) -> void
 		active_battle.queue_free()
 		active_battle = null
 	_last_completed_round = round_index
-	_last_result_won = player_won
-	_last_report = report
-	last_battle_score = int(report.get("score", _fallback_battle_score(player_won)))
-	total_score += last_battle_score
-	var income := 0
-	if player_won:
-		wins += 1
-		win_streak += 1
-		income = _income_for_round(true)
-		gold += income
-		bottom_msg = "胜利，本场 %d 分，获得 %d 金币。继续强化阵容迎战 %s。" % [last_battle_score, income, _enemy_wave_name()]
-	else:
-		lives -= 1
-		win_streak = 0
-		income = _income_for_round(false)
-		gold += income
-		bottom_msg = "失败，本场 %d 分，保底获得 %d 金币。%s" % [last_battle_score, income, _battle_advice_after_loss()]
-	_last_income = income
-	round_index += 1
-	if wins >= TARGET_WINS:
-		run_state = RUN_WON
-		total_score += lives * 300 + gold * 20
+	RunController.apply_battle_result(player_won, report)
+	if run_state == RUN_WON:
 		bottom_msg = "通关，达成 %d 胜，剩余生命 %d。最终得分 %d。" % [TARGET_WINS, lives, total_score]
-	elif lives <= 0:
-		run_state = RUN_LOST
+	elif run_state == RUN_LOST:
 		bottom_msg = "在第 %d 轮失败，本局结束。最终得分 %d。" % [_last_completed_round, total_score]
+	elif player_won:
+		bottom_msg = "胜利，本场 %d 分，获得 %d 金币。继续强化阵容迎战 %s。" % [last_battle_score, _last_income, _enemy_wave_name()]
+	else:
+		bottom_msg = "失败，本场 %d 分，保底获得 %d 金币。%s" % [last_battle_score, _last_income, _battle_advice_after_loss()]
 	if run_state != RUN_PLAYING:
 		_record_run_completion()
 		_save_lineup_snapshot()
@@ -1085,22 +1099,8 @@ func _score_grade(score: int, cleared: bool) -> String:
 	return "C"
 
 func _reset_run() -> void:
-	gold = STARTING_GOLD
-	lives = STARTING_LIVES
-	wins = 0
-	win_streak = 0
-	round_index = 1
-	total_score = 0
-	last_battle_score = 0
-	run_state = RUN_PLAYING
-	_last_income = 0
-	_last_completed_round = 0
-	_last_result_won = false
-	_last_report = {}
+	RunController.reset_run()
 	_run_completion_recorded = false
-	stash.clear()
-	selected.clear()
-	_seed_starting_state()
 
 func _income_for_round(player_won: bool) -> int:
 	return Economy.income_for_round(round_index, wins, win_streak, player_won)
