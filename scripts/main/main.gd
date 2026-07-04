@@ -1034,6 +1034,9 @@ func _show_battle_result_overlay() -> void:
 	body += "核心血量：我方 %d / 敌方 %d\n" % [int(report.get("blue_base_hp", 0)), int(report.get("red_base_hp", 0))]
 	body += "击破数：我方 %d / 敌方 %d\n" % [int(report.get("blue_kills", 0)), int(report.get("red_kills", 0))]
 	body += "存活：单位 %d，建筑 %d\n" % [int(report.get("blue_survivors", 0)), int(report.get("blue_buildings", 0))]
+	body += "我方伤害 %d / 治疗 %d / 承伤 %d\n" % [int(report.get("blue_damage", 0)), int(report.get("blue_heal", 0)), int(report.get("red_damage", 0))]
+	if not _last_result_won and str(report.get("loss_cause", "")) != "":
+		body += "败因：%s\n" % str(report.get("loss_cause", ""))
 	if int(report.get("time_bonus", 0)) > 0:
 		body += "速胜奖励：%d 分\n" % int(report.get("time_bonus", 0))
 	body += "\n%s" % _next_step_text()
@@ -1820,6 +1823,9 @@ func _is_in_deploy_area(screen_pos: Vector2) -> bool:
 	return deploy_rect.has_point(screen_pos)
 
 func _battle_advice_after_loss() -> String:
+	var cause := str(_last_report.get("loss_cause", ""))
+	if cause != "":
+		return cause
 	if _current_pop() < _pop_limit():
 		return "失败。还有空余人口没用，战前多上几个士兵。"
 	if _count_deployed_type(GameDB.TYPE_UNIT) < 3:
