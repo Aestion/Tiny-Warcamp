@@ -1,0 +1,18 @@
+[
+  {"a":"pawn","b":"pawn","result":"pawn_ii"},
+  {"a":"warrior","b":"warrior","result":"warrior_ii"},
+  {"a":"archer","b":"archer","result":"archer_ii"},
+  {"a":"lancer","b":"lancer","result":"lancer_ii"},
+  {"a":"monk","b":"monk","result":"monk_ii"},
+  {"a":"pawn","b":"armor","result":"shield_guard"},
+  {"a":"warrior","b":"blade","result":"sword_guard"},
+  {"a":"archer","b":"arrow","result":"marksman"},
+  {"a":"lancer","b":"banner_mat","result":"heavy_cavalry"},
+  {"a":"monk","b":"medicine","result":"bishop"},
+  {"a":"tower","b":"arrow","result":"arrow_tower"},
+  {"a":"barracks","b":"blade","result":"elite_barracks"},
+  {"a":"banner","b":"banner_mat","result":"war_banner"},
+  {"a":"monastery","b":"medicine","result":"great_monastery"},
+  {"a":"house","b":"stone","result":"house_ii"},
+  {"a":"house_ii","b":"stone","result":"house_iii"}
+]
