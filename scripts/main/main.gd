@@ -5,6 +5,7 @@ const Economy = preload("res://scripts/run/economy.gd")
 const CardHelpers = preload("res://scripts/ui/card_helpers.gd")
 const ShopPanelUI = preload("res://scripts/ui/shop_panel_ui.gd")
 const DeployGeometry = preload("res://scripts/ui/deploy_geometry.gd")
+const StashPanelUI = preload("res://scripts/ui/stash_panel_ui.gd")
 
 const STASH_CAPACITY := 10
 const BASE_POP := 6
@@ -56,6 +57,7 @@ const DEPLOY_NAV_CLEARANCE := 5.0
 var rng := RandomNumberGenerator.new()
 var _shop_panel_ui
 var _geometry
+var _stash_panel_ui
 var gold: int:
 	get: return _run_controller().gold
 	set(value): _run_controller().gold = value
@@ -129,6 +131,7 @@ func _run_controller():
 
 func _ready() -> void:
 	rng.randomize()
+	_run_controller().state_changed.connect(_redraw_all)
 	deploy_rect = DeployGeometry.battle_rect_to_prep(BLUE_BATTLE_DEPLOY_RECT)
 	_geometry = DeployGeometry.new(deploy_rect, _run_controller())
 	_initialize_account_services()
@@ -138,13 +141,13 @@ func _ready() -> void:
 	_shop_panel_ui.setup()
 	_shop_panel_ui.status_message.connect(_on_shop_status)
 	auto_button.pressed.connect(_auto_deploy)
-	combine_button.pressed.connect(_combine_selected)
-	sell_button.pressed.connect(_sell_selected)
+	combine_button.pressed.connect(_stash_panel_ui._combine_selected)
+	sell_button.pressed.connect(_stash_panel_ui._sell_selected)
 	start_button.pressed.connect(_start_battle)
-	_run_controller().state_changed.connect(_redraw_all)
 	field_zone.set_drag_forwarding(_field_get_drag_data, _field_can_drop, _field_drop)
-	stash_panel.set_drag_forwarding(Callable(), _stash_can_drop, _stash_drop)
-	sell_button.set_drag_forwarding(Callable(), _sell_can_drop, _sell_drop)
+	_stash_panel_ui = StashPanelUI.new(stash_box, stash_panel, sell_button, _run_controller(), _geometry, self)
+	_stash_panel_ui.setup()
+	_stash_panel_ui.status_message.connect(_on_shop_status)
 	prep_ui.visible = false
 	if _load_saved_run():
 		_autosave_enabled = true
@@ -535,78 +538,6 @@ func _process(_delta: float) -> void:
 	if selected.size() == 1 or _field_preview_pos.x >= 0.0:
 		queue_redraw()
 
-func _toggle_stash_selection(index: int) -> void:
-	if selected.has(index):
-		selected.erase(index)
-	else:
-		if selected.size() >= 2:
-			selected.pop_front()
-		selected.append(index)
-	_redraw_all()
-
-func _combine_selected() -> void:
-	if run_state != RUN_PLAYING:
-		bottom_msg = "请先开始新的一局。"
-		_redraw_all()
-		return
-	if selected.size() != 2:
-		bottom_msg = "选中两个阵容条目才能合成。"
-		_redraw_all()
-		return
-	_combine_indices(selected[0], selected[1])
-
-func _combine_indices(a: int, b: int) -> void:
-	if a < 0 or b < 0 or a == b or a >= stash.size() or b >= stash.size():
-		return
-	var first: int = min(a, b)
-	var second: int = max(a, b)
-	var result := GameDB.find_recipe(stash[first]["id"], stash[second]["id"])
-	if result == "":
-		bottom_msg = "这两个条目没有可用配方。"
-		_redraw_all()
-		return
-	var deployed := bool(stash[first]["deployed"])
-	var pos: Vector2 = stash[first]["pos"]
-	if not deployed and bool(stash[second]["deployed"]):
-		deployed = true
-		pos = stash[second]["pos"]
-	stash.remove_at(second)
-	stash.remove_at(first)
-	var item: Dictionary = _run_controller().make_item(result)
-	item["deployed"] = deployed and GameDB.type_for(result) != GameDB.TYPE_MATERIAL
-	item["pos"] = pos
-	stash.append(item)
-	var new_index := stash.size() - 1
-	if bool(item["deployed"]) and not _can_place_item(result, pos, new_index):
-		stash[new_index]["deployed"] = false
-		stash[new_index]["pos"] = Vector2(-1.0, -1.0)
-		bottom_msg = "合成出 %s，但场上空间不足，需要重新放置。" % CardHelpers.cn(result)
-	else:
-		bottom_msg = "合成出 %s。" % CardHelpers.cn(result)
-	selected.clear()
-	selected.append(stash.size() - 1)
-	_redraw_all()
-
-func _sell_selected() -> void:
-	if run_state != RUN_PLAYING:
-		bottom_msg = "请先开始新的一局。"
-		_redraw_all()
-		return
-	if selected.is_empty():
-		bottom_msg = "选中一个条目才能卖出。"
-		_redraw_all()
-		return
-	selected.sort()
-	selected.reverse()
-	var total := 0
-	for index in selected:
-		total += int(floor(GameDB.cost_for(stash[index]["id"]) * 0.5))
-		stash.remove_at(index)
-	selected.clear()
-	gold += total
-	bottom_msg = "卖出获得 %d 金币。" % total
-	_redraw_all()
-
 func _auto_deploy() -> void:
 	if run_state != RUN_PLAYING:
 		bottom_msg = "请先开始新的一局。"
@@ -862,7 +793,6 @@ func _on_shop_status(msg: String) -> void:
 
 func _redraw_all() -> void:
 	_redraw_status()
-	_redraw_stash()
 	_redraw_bottom()
 	start_button.disabled = run_state == RUN_PLAYING and _run_controller().deployed_entries().is_empty()
 	if run_state == RUN_WON:
@@ -931,111 +861,6 @@ func _has_ready_combo() -> bool:
 				return true
 	return false
 
-func _redraw_stash() -> void:
-	for child in stash_box.get_children():
-		child.queue_free()
-	for i in stash.size():
-		var id := str(stash[i]["id"])
-		var note := _stash_recipe_note(i)
-		var card := _make_item_card(id, true, false, selected.has(i), bool(stash[i]["deployed"]), note, note.begins_with("可合成") or note.begins_with("配对"), i)
-		card.gui_input.connect(_on_stash_card_input.bind(i))
-		stash_box.add_child(card)
-
-func _on_stash_card_input(event: InputEvent, index: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_toggle_stash_selection(index)
-
-func _make_item_card(id: String, in_stash: bool, locked := false, is_selected := false, deployed := false, recipe_note := "", can_combine := false, card_index := -1) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(280, 86)
-	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.add_theme_stylebox_override("panel", CardHelpers.card_style(id, is_selected, can_combine, deployed))
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	card.add_child(row)
-
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(46, 46)
-	icon.size = Vector2(46, 46)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = CardHelpers.texture_for_item(id, 0)
-	row.add_child(icon)
-
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 2)
-	row.add_child(info)
-
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 6)
-	info.add_child(top)
-
-	var title := Label.new()
-	title.text = CardHelpers.cn(id)
-	title.add_theme_font_size_override("font_size", 15)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.clip_text = true
-	top.add_child(title)
-
-	var tag := Label.new()
-	tag.text = CardHelpers.status_tag(id, deployed)
-	tag.add_theme_font_size_override("font_size", 12)
-	tag.modulate = CardHelpers.color_for_item(id, is_selected, can_combine)
-	top.add_child(tag)
-
-	var type_label := Label.new()
-	type_label.text = CardHelpers.summary_for_item(id)
-	type_label.add_theme_font_size_override("font_size", 12)
-	type_label.modulate = Color(0.80, 0.86, 0.78)
-	type_label.clip_text = true
-	info.add_child(type_label)
-
-	var bottom := Label.new()
-	bottom.text = recipe_note if recipe_note != "" else ("已上场" if deployed else "待部署")
-	bottom.add_theme_font_size_override("font_size", 12)
-	bottom.modulate = Color(0.55, 1.0, 0.58) if can_combine else Color(1.0, 0.84, 0.35) if recipe_note != "" else Color(0.70, 0.90, 1.0)
-	bottom.clip_text = true
-	info.add_child(bottom)
-
-	if card_index >= 0:
-		card.set_drag_forwarding(_card_get_drag_data.bind(card_index), _card_can_drop.bind(card_index), _card_drop.bind(card_index))
-	return card
-
-func _stash_recipe_note(index: int) -> String:
-	var rc = _run_controller()
-	var id := str(stash[index]["id"])
-	if rc.selected.size() == 1 and rc.selected[0] != index:
-		var selected_id := str(rc.stash[rc.selected[0]]["id"])
-		var result := GameDB.find_recipe(selected_id, id)
-		if result != "":
-			return "可合成 → %s" % CardHelpers.cn(result)
-	if rc.selected.has(index):
-		var recipe = rc.first_recipe_for(id)
-		if recipe.is_empty():
-			return "已选中"
-		return "配对 %s 可合成" % CardHelpers.cn(rc.partner_for_recipe(recipe, id))
-	for recipe in GameDB.recipes_for(id):
-		var partner = rc.partner_for_recipe(recipe, id)
-		if rc.has_stash_item(partner, index):
-			return "可合成 → %s" % CardHelpers.cn(str(recipe["result"]))
-	return "已上场" if bool(stash[index]["deployed"]) else "待部署"
-func _make_drag_preview(id: String) -> Control:
-	var wrap := Control.new()
-	var tex := TextureRect.new()
-	tex.texture = CardHelpers.texture_for_item(id, 0)
-	tex.custom_minimum_size = Vector2(50, 50)
-	tex.size = Vector2(50, 50)
-	tex.position = Vector2(-25, -25)
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tex.modulate = Color(1.0, 1.0, 1.0, 0.85)
-	wrap.add_child(tex)
-	return wrap
-
 func _field_get_drag_data(at_position: Vector2):
 	if run_state != RUN_PLAYING:
 		return null
@@ -1044,7 +869,7 @@ func _field_get_drag_data(at_position: Vector2):
 	if idx < 0:
 		return null
 	_drag_id = str(stash[idx]["id"])
-	field_zone.set_drag_preview(_make_drag_preview(_drag_id))
+	field_zone.set_drag_preview(_stash_panel_ui._make_drag_preview(_drag_id))
 	return {"source": "field", "index": idx, "id": _drag_id}
 
 func _field_can_drop(at_position: Vector2, data) -> bool:
@@ -1085,74 +910,6 @@ func _field_drop(at_position: Vector2, data) -> void:
 		bottom_msg = "部署了 %s。" % CardHelpers.cn(str(stash[idx]["id"]))
 	_field_preview_pos = Vector2(-1.0, -1.0)
 	selected.clear()
-	_redraw_all()
-
-func _stash_can_drop(_at_position: Vector2, data) -> bool:
-	return typeof(data) == TYPE_DICTIONARY and str(data.get("source")) == "field" and _run_controller().bench_count() < STASH_CAPACITY
-
-func _stash_drop(_at_position: Vector2, data) -> void:
-	if typeof(data) == TYPE_DICTIONARY:
-		_withdraw_index(int(data["index"]))
-
-func _sell_can_drop(_at_position: Vector2, data) -> bool:
-	return run_state == RUN_PLAYING and typeof(data) == TYPE_DICTIONARY and data.has("index")
-
-func _sell_drop(_at_position: Vector2, data) -> void:
-	if typeof(data) == TYPE_DICTIONARY:
-		_sell_index(int(data["index"]))
-
-func _card_get_drag_data(at_position: Vector2, index: int):
-	if run_state != RUN_PLAYING or index < 0 or index >= stash.size():
-		return null
-	var card := stash_box.get_child(index) as Control
-	_drag_id = str(stash[index]["id"])
-	if card:
-		card.set_drag_preview(_make_drag_preview(_drag_id))
-	return {"source": "stash", "index": index, "id": _drag_id}
-
-func _card_can_drop(_at_position: Vector2, data, index: int) -> bool:
-	if typeof(data) != TYPE_DICTIONARY or index < 0 or index >= stash.size():
-		return false
-	var src := str(data.get("source"))
-	if src == "field":
-		return _run_controller().bench_count() < STASH_CAPACITY
-	if src == "stash":
-		var from := int(data["index"])
-		if from == index:
-			return false
-		return GameDB.find_recipe(stash[from]["id"], stash[index]["id"]) != ""
-	return false
-
-func _card_drop(_at_position: Vector2, data, index: int) -> void:
-	if typeof(data) != TYPE_DICTIONARY:
-		return
-	if str(data.get("source")) == "field":
-		_withdraw_index(int(data["index"]))
-	else:
-		_combine_indices(int(data["index"]), index)
-
-func _withdraw_index(idx: int) -> void:
-	if idx < 0 or idx >= stash.size():
-		return
-	if _run_controller().bench_count() >= STASH_CAPACITY:
-		bottom_msg = "暂存区已满，先卖出、合成或上场条目后才能撤下。"
-		_redraw_all()
-		return
-	stash[idx]["deployed"] = false
-	stash[idx]["pos"] = Vector2(-1.0, -1.0)
-	bottom_msg = "撤下了 %s。" % CardHelpers.cn(str(stash[idx]["id"]))
-	selected.clear()
-	_redraw_all()
-
-func _sell_index(idx: int) -> void:
-	if run_state != RUN_PLAYING or idx < 0 or idx >= stash.size():
-		return
-	var refund := int(floor(GameDB.cost_for(stash[idx]["id"]) * 0.5))
-	var disp := CardHelpers.cn(str(stash[idx]["id"]))
-	stash.remove_at(idx)
-	gold += refund
-	selected.clear()
-	bottom_msg = "卖出 %s，返还 %d 金币。" % [disp, refund]
 	_redraw_all()
 
 func _draw_prep_battlefield() -> void:

@@ -107,7 +107,7 @@ func _step_combine() -> void:
 	var old_bench: int = _run_controller().bench_count()
 	var combine_selection: Array[int] = [int(pawn_indices[0]), int(pawn_indices[1])]
 	_main.selected = combine_selection
-	_main._combine_selected()
+	_main._stash_panel_ui._combine_selected()
 	_expect(_run_controller().stash.size() == old_size - 1, "combine: stash size -1")
 	_expect(_run_controller().bench_count() == max(0, old_bench - 1), "combine: bench -1")
 	_expect(_stash_has("pawn_ii"), "combine: pawn_ii created")
@@ -120,7 +120,7 @@ func _step_sell() -> void:
 	var old_bench: int = _run_controller().bench_count()
 	var sell_selection: Array[int] = [sell_index]
 	_main.selected = sell_selection
-	_main._sell_selected()
+	_main._stash_panel_ui._sell_selected()
 	_expect(int(_main.gold) == old_gold + 1, "sell: refund gold")
 	_expect(_run_controller().bench_count() == old_bench - 1, "sell: bench -1")
 
@@ -136,7 +136,7 @@ func _step_deploy_withdraw() -> void:
 	_main._field_drop(valid_at, data)
 	_expect(bool(_run_controller().stash[deploy_index]["deployed"]), "deploy_drag: bench card deployed")
 	var old_bench: int = _run_controller().bench_count()
-	_main._withdraw_index(deploy_index)
+	_main._stash_panel_ui._withdraw_index(deploy_index)
 	_expect(not bool(_run_controller().stash[deploy_index]["deployed"]) and _run_controller().bench_count() == old_bench + 1, "withdraw: deployed unit back to bench")
 
 
