@@ -13,6 +13,13 @@ const STARTING_GOLD := 12
 const RUN_PLAYING := "playing"
 const RUN_WON := "won"
 const RUN_LOST := "lost"
+const BUY_OK := 0
+const BUY_NOT_PLAYING := 1
+const BUY_BENCH_FULL := 2
+const BUY_NO_GOLD := 3
+const REROLL_OK := 0
+const REROLL_NOT_PLAYING := 1
+const REROLL_NO_GOLD := 2
 
 var gold := STARTING_GOLD
 var lives := STARTING_LIVES
@@ -29,6 +36,10 @@ var last_income := 0
 var last_completed_round := 0
 var last_result_won := false
 var last_report: Dictionary = {}
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	rng.randomize()
 
 func reset_run() -> void:
 	gold = STARTING_GOLD
@@ -170,3 +181,77 @@ func enemy_scout_text() -> String:
 
 func enemy_wave_name() -> String:
 	return "第 %d 波" % clampi(wins + 1, 1, TARGET_WINS)
+
+# --- 商店 ---
+
+func roll_shop(first_roll := false) -> void:
+	var old_shop := shop
+	shop = []
+	if first_roll:
+		for id in ["pawn", "warrior", "archer", "armor", "barracks"]:
+			shop.append({"id": id, "locked": false})
+		enforce_shop_shape()
+		return
+	for entry in old_shop:
+		if bool(entry.get("locked", false)):
+			shop.append({"id": entry["id"], "locked": true})
+	while shop.size() < 5:
+		shop.append({"id": random_shop_id(), "locked": false})
+	enforce_shop_shape()
+
+func random_shop_id() -> String:
+	var pool := GameDB.shop_pool()
+	var total := 0
+	for id in pool:
+		total += GameDB.shop_weight_for(id, wins)
+	var roll := rng.randi_range(1, total)
+	for id in pool:
+		roll -= GameDB.shop_weight_for(id, wins)
+		if roll <= 0:
+			return id
+	return pool[pool.size() - 1]
+
+func enforce_shop_shape() -> void:
+	var material_count := 0
+	var combat_count := 0
+	for entry in shop:
+		if GameDB.type_for(str(entry["id"])) == GameDB.TYPE_MATERIAL:
+			material_count += 1
+		else:
+			combat_count += 1
+	for i in shop.size():
+		if material_count <= 2 and combat_count >= 2:
+			return
+		if material_count > 2 and GameDB.type_for(str(shop[i]["id"])) == GameDB.TYPE_MATERIAL and not bool(shop[i].get("locked", false)):
+			shop[i]["id"] = ["pawn", "warrior", "archer", "tower", "barracks"][rng.randi_range(0, 4)]
+			material_count -= 1
+			combat_count += 1
+
+func toggle_shop_lock(index: int) -> void:
+	shop[index]["locked"] = not bool(shop[index].get("locked", false))
+
+func do_buy_shop_slot(index: int) -> int:
+	if run_state != RUN_PLAYING:
+		return BUY_NOT_PLAYING
+	if bench_count() >= STASH_CAPACITY:
+		return BUY_BENCH_FULL
+	var id := str(shop[index]["id"])
+	var cost := GameDB.cost_for(id)
+	if gold < cost:
+		return BUY_NO_GOLD
+	gold -= cost
+	stash.append(make_item(id))
+	selected.clear()
+	selected.append(stash.size() - 1)
+	shop[index] = {"id": random_shop_id(), "locked": false}
+	enforce_shop_shape()
+	return BUY_OK
+
+func do_reroll() -> int:
+	if run_state != RUN_PLAYING:
+		return REROLL_NOT_PLAYING
+	if gold < 2:
+		return REROLL_NO_GOLD
+	gold -= 2
+	roll_shop()
+	return REROLL_OK

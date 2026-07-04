@@ -158,7 +158,7 @@ func _ready() -> void:
 			_show_run_end_overlay()
 	else:
 		_run_controller().seed_starting_state()
-		_roll_shop(true)
+		_run_controller().roll_shop(true)
 		bottom_msg = "侦察敌情，调整阵型，然后开战。"
 		_redraw_all()
 		_show_start_overlay()
@@ -229,7 +229,7 @@ func _apply_saved_run(data: Dictionary) -> bool:
 		if _is_known_item_id(id):
 			shop.append({"id": id, "locked": bool(entry.get("locked", false))})
 	if shop.is_empty():
-		_roll_shop(true)
+		_run_controller().roll_shop(true)
 	selected.clear()
 	return true
 
@@ -510,7 +510,7 @@ func _handle_flow_action(action: String) -> void:
 			_show_run_end_overlay()
 		FLOW_RESTART_RUN:
 			_reset_run()
-			_roll_shop(true)
+			_run_controller().roll_shop(true)
 			_autosave_enabled = true
 			prep_ui.visible = true
 			bottom_msg = "新的一局开始，准备迎战第 1 波。"
@@ -536,7 +536,7 @@ func _show_resume_overlay() -> void:
 
 func _begin_run_from_overlay() -> void:
 	_reset_run()
-	_roll_shop(true)
+	_run_controller().roll_shop(true)
 	_autosave_enabled = true
 	prep_ui.visible = true
 	bottom_msg = "侦察敌情，调整阵型，然后开战。"
@@ -564,92 +564,36 @@ func _process(_delta: float) -> void:
 	if selected.size() == 1 or _field_preview_pos.x >= 0.0:
 		queue_redraw()
 
-func _roll_shop(first_roll := false) -> void:
-	var old_shop := shop
-	shop = []
-	if first_roll:
-		for id in ["pawn", "warrior", "archer", "armor", "barracks"]:
-			shop.append({"id": id, "locked": false})
-		_enforce_shop_shape()
-		return
-	for entry in old_shop:
-		if bool(entry.get("locked", false)):
-			shop.append({"id": entry["id"], "locked": true})
-	while shop.size() < 5:
-		shop.append({"id": _random_shop_id(), "locked": false})
-	_enforce_shop_shape()
-
-func _random_shop_id() -> String:
-	var pool := GameDB.shop_pool()
-	var total := 0
-	for id in pool:
-		total += GameDB.shop_weight_for(id, wins)
-	var roll := rng.randi_range(1, total)
-	for id in pool:
-		roll -= GameDB.shop_weight_for(id, wins)
-		if roll <= 0:
-			return id
-	return pool[pool.size() - 1]
-
-func _enforce_shop_shape() -> void:
-	var material_count := 0
-	var combat_count := 0
-	for entry in shop:
-		if GameDB.type_for(str(entry["id"])) == GameDB.TYPE_MATERIAL:
-			material_count += 1
-		else:
-			combat_count += 1
-	for i in shop.size():
-		if material_count <= 2 and combat_count >= 2:
-			return
-		if material_count > 2 and GameDB.type_for(str(shop[i]["id"])) == GameDB.TYPE_MATERIAL and not bool(shop[i].get("locked", false)):
-			shop[i]["id"] = ["pawn", "warrior", "archer", "tower", "barracks"][rng.randi_range(0, 4)]
-			material_count -= 1
-			combat_count += 1
-
 func _reroll_shop() -> void:
-	if run_state != RUN_PLAYING:
+	var rc = _run_controller()
+	var result = rc.do_reroll()
+	if result == rc.REROLL_OK:
+		bottom_msg = "商店已刷新。"
+	elif result == rc.REROLL_NOT_PLAYING:
 		bottom_msg = "请先开始新的一局。"
-		_redraw_all()
-		return
-	if gold < 2:
+	else:
 		bottom_msg = "金币不足，无法刷新。"
-		_redraw_all()
-		return
-	gold -= 2
-	_roll_shop()
-	bottom_msg = "商店已刷新。"
 	_redraw_all()
 
 func _buy_shop_slot(index: int) -> void:
-	if run_state != RUN_PLAYING:
+	var rc = _run_controller()
+	var result = rc.do_buy_shop_slot(index)
+	if result == rc.BUY_OK:
+		var bought_id := str(rc.stash[rc.stash.size() - 1]["id"])
+		if GameDB.type_for(bought_id) == GameDB.TYPE_MATERIAL:
+			bottom_msg = "买入 %s。素材需要和对应单位或建筑合成。" % _cn(bought_id)
+		else:
+			bottom_msg = "买入 %s。选中后放到营地空位即可上场。" % _cn(bought_id)
+	elif result == rc.BUY_NOT_PLAYING:
 		bottom_msg = "请先开始新的一局。"
-		_redraw_all()
-		return
-	if _run_controller().bench_count() >= STASH_CAPACITY:
+	elif result == rc.BUY_BENCH_FULL:
 		bottom_msg = "暂存区已满，先卖出、合成或上场条目腾位置。"
-		_redraw_all()
-		return
-	var id := str(shop[index]["id"])
-	var cost := GameDB.cost_for(id)
-	if gold < cost:
-		bottom_msg = "金币不足。"
-		_redraw_all()
-		return
-	gold -= cost
-	stash.append(_run_controller().make_item(id))
-	selected.clear()
-	selected.append(stash.size() - 1)
-	shop[index] = {"id": _random_shop_id(), "locked": false}
-	_enforce_shop_shape()
-	if GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
-		bottom_msg = "买入 %s。素材需要和对应单位或建筑合成。" % _cn(id)
 	else:
-		bottom_msg = "买入 %s。选中后放到营地空位即可上场。" % _cn(id)
+		bottom_msg = "金币不足。"
 	_redraw_all()
 
 func _toggle_shop_lock(index: int) -> void:
-	shop[index]["locked"] = not bool(shop[index].get("locked", false))
+	_run_controller().toggle_shop_lock(index)
 	_redraw_all()
 
 func _toggle_stash_selection(index: int) -> void:
@@ -1000,7 +944,7 @@ func _on_battle_result(player_won: bool, _message: String, report := {}) -> void
 		_record_run_completion()
 		_save_lineup_snapshot()
 	if run_state == RUN_PLAYING:
-		_roll_shop()
+		_run_controller().roll_shop()
 	prep_ui.visible = true
 	_redraw_all()
 	_show_battle_result_overlay()

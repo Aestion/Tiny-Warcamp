@@ -75,3 +75,66 @@ func test_bot_entries_for_wins_wave0() -> void:
 func test_enemy_scout_text_returns_string() -> void:
 	var rc := _fresh()
 	assert_true(rc.enemy_scout_text().length() > 0)
+
+func test_roll_shop_first_roll_fixed() -> void:
+	var rc := _fresh()
+	rc.roll_shop(true)
+	assert_eq(rc.shop.size(), 5)
+	assert_eq(str(rc.shop[0]["id"]), "pawn")
+	assert_eq(str(rc.shop[4]["id"]), "barracks")
+
+func test_roll_shop_random_fills_five() -> void:
+	var rc := _fresh()
+	rc.roll_shop(false)
+	assert_eq(rc.shop.size(), 5)
+
+func test_enforce_shop_shape_limits_materials() -> void:
+	var rc := _fresh()
+	rc.shop = [{"id": "blade"}, {"id": "armor"}, {"id": "arrow"}, {"id": "pawn"}, {"id": "warrior"}]
+	rc.enforce_shop_shape()
+	var mats := 0
+	for e in rc.shop:
+		if GameDB.type_for(str(e["id"])) == GameDB.TYPE_MATERIAL:
+			mats += 1
+	assert_true(mats <= 2)
+
+func test_toggle_shop_lock() -> void:
+	var rc := _fresh()
+	rc.roll_shop(true)
+	rc.toggle_shop_lock(0)
+	assert_true(bool(rc.shop[0]["locked"]))
+	rc.toggle_shop_lock(0)
+	assert_false(bool(rc.shop[0]["locked"]))
+
+func test_do_buy_shop_slot_ok() -> void:
+	var rc := _fresh()
+	rc.roll_shop(true)
+	var old_gold := rc.gold
+	var old_bench := rc.bench_count()
+	var id := str(rc.shop[0]["id"])
+	var cost := GameDB.cost_for(id)
+	var result := rc.do_buy_shop_slot(0)
+	assert_eq(result, RunController.BUY_OK)
+	assert_eq(rc.gold, old_gold - cost)
+	assert_eq(rc.bench_count(), old_bench + 1)
+
+func test_do_buy_shop_slot_no_gold() -> void:
+	var rc := _fresh()
+	rc.roll_shop(true)
+	rc.gold = 0
+	var result := rc.do_buy_shop_slot(0)
+	assert_eq(result, RunController.BUY_NO_GOLD)
+
+func test_do_reroll_ok() -> void:
+	var rc := _fresh()
+	rc.roll_shop(true)
+	var old_gold := rc.gold
+	var result := rc.do_reroll()
+	assert_eq(result, RunController.REROLL_OK)
+	assert_eq(rc.gold, old_gold - 2)
+
+func test_do_reroll_no_gold() -> void:
+	var rc := _fresh()
+	rc.gold = 1
+	var result := rc.do_reroll()
+	assert_eq(result, RunController.REROLL_NO_GOLD)
