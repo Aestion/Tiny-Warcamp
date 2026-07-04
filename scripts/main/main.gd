@@ -141,13 +141,13 @@ func _ready() -> void:
 	_shop_panel_ui.setup()
 	_shop_panel_ui.status_message.connect(_on_shop_status)
 	auto_button.pressed.connect(_auto_deploy)
+	_stash_panel_ui = StashPanelUI.new(stash_box, stash_panel, sell_button, _run_controller(), _geometry, self)
+	_stash_panel_ui.setup()
+	_stash_panel_ui.status_message.connect(_on_shop_status)
 	combine_button.pressed.connect(_stash_panel_ui._combine_selected)
 	sell_button.pressed.connect(_stash_panel_ui._sell_selected)
 	start_button.pressed.connect(_start_battle)
 	field_zone.set_drag_forwarding(_field_get_drag_data, _field_can_drop, _field_drop)
-	_stash_panel_ui = StashPanelUI.new(stash_box, stash_panel, sell_button, _run_controller(), _geometry, self)
-	_stash_panel_ui.setup()
-	_stash_panel_ui.status_message.connect(_on_shop_status)
 	prep_ui.visible = false
 	if _load_saved_run():
 		_autosave_enabled = true
