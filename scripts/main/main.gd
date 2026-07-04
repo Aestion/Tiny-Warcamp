@@ -6,6 +6,7 @@ const CardHelpers = preload("res://scripts/ui/card_helpers.gd")
 const ShopPanelUI = preload("res://scripts/ui/shop_panel_ui.gd")
 const DeployGeometry = preload("res://scripts/ui/deploy_geometry.gd")
 const StashPanelUI = preload("res://scripts/ui/stash_panel_ui.gd")
+const DeployBoardUI = preload("res://scripts/ui/deploy_board_ui.gd")
 
 const STASH_CAPACITY := 10
 const BASE_POP := 6
@@ -21,11 +22,8 @@ const FLOW_CONTINUE_PREP := "continue_prep"
 const FLOW_SHOW_RUN_END := "show_run_end"
 const FLOW_RESTART_RUN := "restart_run"
 const SAVE_SCHEMA_VERSION := 1
-const VIEW_SIZE := Vector2(1280, 720)
 const BATTLE_VIEW_SIZE := Vector2(1280, 720)
-const MAP_RECT := Rect2(Vector2(324, 128), Vector2(624, 351))
 const BLUE_BATTLE_DEPLOY_RECT := Rect2(Vector2(210, 164), Vector2(350, 380))
-const TERRAIN_MAP_PATH := "res://art/tiny_swords/maps/battle_terrain_layout_A_bg.png"
 const UI_PANEL_BG := Color(0.07, 0.12, 0.09, 0.96)
 const UI_PANEL_BORDER := Color(0.31, 0.50, 0.37, 0.95)
 const UI_GOLD := Color(0.96, 0.69, 0.24)
@@ -36,6 +34,7 @@ const DEPLOY_NAV_SAMPLE := 12.0
 const DEPLOY_NAV_CLEARANCE := 5.0
 
 @onready var battle_layer: Node2D = $BattleLayer
+@onready var _deploy_board: DeployBoardUI = $DeployBoard
 @onready var prep_ui: CanvasLayer = $PrepUI
 @onready var top_bar: PanelContainer = $PrepUI/TopBar
 @onready var shop_panel: PanelContainer = $PrepUI/ShopPanel
@@ -97,7 +96,6 @@ var run_state: String:
 var _field_preview_pos := Vector2(-1.0, -1.0)
 var _field_preview_valid := false
 var _drag_id := ""
-var _terrain_texture_cache: Texture2D
 var _pending_player_entries: Array = []
 var _pending_enemy_entries: Array = []
 var _last_income: int:
@@ -134,6 +132,7 @@ func _ready() -> void:
 	_run_controller().state_changed.connect(_redraw_all)
 	deploy_rect = DeployGeometry.battle_rect_to_prep(BLUE_BATTLE_DEPLOY_RECT)
 	_geometry = DeployGeometry.new(deploy_rect, _run_controller())
+	_deploy_board.configure(_run_controller(), _geometry, self)
 	_initialize_account_services()
 	_apply_ui_style()
 	_build_flow_overlay()
@@ -524,19 +523,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _is_in_deploy_area(event.position):
 			_on_deploy_field_pressed(_screen_to_field_pos(event.position), event.position)
 
-func _draw() -> void:
-	if active_battle:
-		return
-	_draw_prep_battlefield()
-
 func _process(_delta: float) -> void:
 	if active_battle != null or not prep_ui.visible:
 		return
 	if not get_viewport().gui_is_dragging() and _field_preview_pos.x >= 0.0:
 		_field_preview_pos = Vector2(-1.0, -1.0)
-		queue_redraw()
+		_deploy_board.queue_redraw()
 	if selected.size() == 1 or _field_preview_pos.x >= 0.0:
-		queue_redraw()
+		_deploy_board.queue_redraw()
 
 func _auto_deploy() -> void:
 	if run_state != RUN_PLAYING:
@@ -615,12 +609,6 @@ func _can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
 
 func _placement_failure_text(default_text: String) -> String:
 	return _geometry.placement_failure_text(default_text)
-
-func _placement_radius_for(id: String) -> float:
-	return _geometry.placement_radius_for(id)
-
-func _footprint_size_screen(id: String) -> Vector2:
-	return _geometry.footprint_size_screen(id)
 
 func _footprint_bounds(id: String, center: Vector2) -> Rect2:
 	return _geometry.footprint_bounds(id, center)
@@ -807,7 +795,7 @@ func _redraw_all() -> void:
 	combine_button.disabled = run_state != RUN_PLAYING or not can_combine
 	sell_button.disabled = run_state != RUN_PLAYING or selected.is_empty()
 	_save_current_run()
-	queue_redraw()
+	_deploy_board.queue_redraw()
 
 func _redraw_status() -> void:
 	status_label.text = "金 %d    命 %d    胜场 %d/%d    分 %d    人口 %d/%d    暂存 %d/%d" % [
@@ -889,7 +877,7 @@ func _field_can_drop(at_position: Vector2, data) -> bool:
 	_drag_id = id
 	_field_preview_pos = fp
 	_field_preview_valid = ok
-	queue_redraw()
+	_deploy_board.queue_redraw()
 	return ok
 
 func _field_drop(at_position: Vector2, data) -> void:
@@ -911,129 +899,6 @@ func _field_drop(at_position: Vector2, data) -> void:
 	_field_preview_pos = Vector2(-1.0, -1.0)
 	selected.clear()
 	_redraw_all()
-
-func _draw_prep_battlefield() -> void:
-	draw_rect(Rect2(Vector2.ZERO, VIEW_SIZE), Color(0.08, 0.18, 0.14))
-	draw_rect(MAP_RECT.grow(10.0), Color(0.05, 0.09, 0.07, 0.72))
-	var terrain_map := _terrain_texture()
-	if terrain_map:
-		draw_texture_rect(terrain_map, MAP_RECT, false)
-	draw_rect(MAP_RECT, Color(0.05, 0.08, 0.06, 0.14))
-	_draw_deploy_area()
-	var castle_center := _battle_point_to_prep(Vector2(112, 384))
-	_draw_static_texture("res://art/tiny_swords/buildings/blue/castle.png", Rect2(castle_center - Vector2(52, 52), Vector2(104, 104)))
-	_draw_deployed_building_effects()
-	for i in stash.size():
-		if bool(stash[i]["deployed"]):
-			_draw_deployed_item(i)
-	_draw_selected_placement_preview()
-	_draw_drag_field_preview()
-	draw_rect(MAP_RECT, Color(0.72, 0.88, 0.60, 0.45), false, 3.0)
-	draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(14, 26), "我方营地", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.82, 0.95, 1.0))
-	draw_string(ThemeDB.fallback_font, Vector2(MAP_RECT.end.x - 124, MAP_RECT.position.y + 26), "敌军方向", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.86, 0.62))
-
-func _draw_drag_field_preview() -> void:
-	if _field_preview_pos.x < 0.0:
-		return
-	var center := _field_pos_to_screen(_field_preview_pos)
-	var color := Color(0.35, 1.0, 0.45, 0.30) if _field_preview_valid else Color(1.0, 0.30, 0.24, 0.28)
-	_draw_footprint(_drag_id, center, color, Color(color.r, color.g, color.b, 0.88), 3.0)
-
-func _draw_deploy_area() -> void:
-	draw_rect(deploy_rect, Color(0.08, 0.13, 0.10, 0.50))
-	draw_rect(Rect2(deploy_rect.position, Vector2(deploy_rect.size.x * 0.34, deploy_rect.size.y)), Color(0.26, 0.48, 0.72, 0.08))
-	draw_rect(Rect2(Vector2(deploy_rect.position.x + deploy_rect.size.x * 0.58, deploy_rect.position.y), Vector2(deploy_rect.size.x * 0.42, deploy_rect.size.y)), Color(0.88, 0.63, 0.26, 0.08))
-	draw_line(Vector2(deploy_rect.position.x, deploy_rect.position.y + deploy_rect.size.y * 0.5), Vector2(deploy_rect.end.x, deploy_rect.position.y + deploy_rect.size.y * 0.5), Color(0.86, 0.95, 0.64, 0.22), 2.0)
-	draw_line(Vector2(deploy_rect.position.x + deploy_rect.size.x * 0.58, deploy_rect.position.y), Vector2(deploy_rect.position.x + deploy_rect.size.x * 0.58, deploy_rect.end.y), Color(1.0, 0.84, 0.42, 0.28), 2.0)
-	draw_rect(deploy_rect, Color(0.86, 0.95, 0.64, 0.45), false, 2.0)
-	draw_string(ThemeDB.fallback_font, deploy_rect.position + Vector2(10, 22), "后排", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.78, 0.90, 1.0, 0.92))
-	draw_string(ThemeDB.fallback_font, Vector2(deploy_rect.end.x - 70, deploy_rect.position.y + 22), "前排 →", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.92, 0.65, 0.95))
-
-func _draw_deployed_item(index: int) -> void:
-	var item := stash[index]
-	var id := str(item["id"])
-	var center := _field_pos_to_screen(item["pos"])
-	var radius := _placement_radius_for(id)
-	_draw_footprint(id, center + Vector2(0, 8), Color(0.02, 0.04, 0.03, 0.28), Color(0.0, 0.0, 0.0, 0.0), 0.0)
-	if selected.has(index):
-		_draw_footprint(id, center, Color(1.0, 0.85, 0.22, 0.14), Color(1.0, 0.88, 0.22), 3.0, 7.0)
-	var texture: Texture2D = CardHelpers.texture_for_item(id, 0)
-	if texture:
-		var target_size := Vector2(36, 36) if GameDB.type_for(id) == GameDB.TYPE_UNIT else Vector2(48, 42)
-		if id.contains("banner"):
-			target_size = Vector2(34, 34)
-		draw_texture_rect(texture, Rect2(center - target_size * 0.5, target_size), false)
-	var label_pos := center + Vector2(-radius - 8.0, radius + 14.0)
-	draw_rect(Rect2(label_pos + Vector2(-4, -14), Vector2(radius * 2.0 + 18.0, 18.0)), Color(0.04, 0.07, 0.05, 0.72))
-	draw_string(ThemeDB.fallback_font, label_pos, CardHelpers.cn(id), HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 + 10.0, 12, Color.WHITE)
-
-func _draw_deployed_building_effects() -> void:
-	for item in stash:
-		if not bool(item["deployed"]):
-			continue
-		var id := str(item["id"])
-		if GameDB.type_for(id) != GameDB.TYPE_BUILDING:
-			continue
-		var radius := _prep_effect_radius_for(id)
-		if radius <= 0.0:
-			continue
-		var center := _field_pos_to_screen(item["pos"])
-		var color := Color(0.35, 0.78, 1.0, 0.09)
-		if id.contains("banner"):
-			color = Color(1.0, 0.82, 0.25, 0.11)
-		elif id.contains("monastery"):
-			color = Color(0.55, 1.0, 0.65, 0.10)
-		draw_circle(center, radius, color)
-		draw_arc(center, radius, 0.0, TAU, 56, Color(color.r, color.g, color.b, 0.36), 2.0)
-
-func _draw_selected_placement_preview() -> void:
-	if selected.size() != 1:
-		return
-	var id := str(stash[selected[0]]["id"])
-	if GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
-		return
-	var mouse_pos := get_viewport().get_mouse_position()
-	if not _is_in_deploy_area(mouse_pos):
-		return
-	var field_pos := _screen_to_field_pos(mouse_pos)
-	var valid := _can_place_item(id, field_pos, selected[0])
-	var color := Color(0.35, 1.0, 0.45, 0.28) if valid else Color(1.0, 0.28, 0.22, 0.26)
-	var center := _field_pos_to_screen(field_pos)
-	_draw_footprint(id, center, color, Color(color.r, color.g, color.b, 0.82), 2.0)
-
-func _draw_footprint(id: String, center: Vector2, fill: Color, outline: Color, outline_width: float, grow := 0.0) -> void:
-	if id == "":
-		return
-	var size := _footprint_size_screen(id) + Vector2(grow * 2.0, grow * 2.0)
-	if GameDB.footprint_shape_for(id) == "circle":
-		var radius := size.x * 0.5
-		draw_circle(center, radius, fill)
-		if outline_width > 0.0 and outline.a > 0.0:
-			draw_arc(center, radius, 0.0, TAU, 56, outline, outline_width)
-		return
-	var rect := Rect2(center - size * 0.5, size)
-	draw_rect(rect, fill)
-	if outline_width > 0.0 and outline.a > 0.0:
-		draw_rect(rect, outline, false, outline_width)
-
-func _prep_effect_radius_for(id: String) -> float:
-	return _geometry.prep_effect_radius_for(id)
-
-func _draw_static_texture(path: String, rect: Rect2) -> void:
-	var texture: Texture2D = load(path)
-	if texture:
-		draw_texture_rect(texture, rect, false)
-
-func _terrain_texture() -> Texture2D:
-	if _terrain_texture_cache:
-		return _terrain_texture_cache
-	var image := Image.new()
-	var err := image.load(ProjectSettings.globalize_path(TERRAIN_MAP_PATH))
-	if err == OK:
-		_terrain_texture_cache = ImageTexture.create_from_image(image)
-		return _terrain_texture_cache
-	push_warning("Failed to load terrain map PNG: %s" % TERRAIN_MAP_PATH)
-	return null
 
 func _draw_prep_lane(from: Vector2, to: Vector2, width: float) -> void:
 	draw_line(from + Vector2(0, 6), to + Vector2(0, 6), Color(0.04, 0.06, 0.04, 0.18), width + 8.0)
@@ -1066,9 +931,6 @@ func _draw_tiled_texture(path: String, area: Rect2, tile_size: Vector2, modulate
 
 func _field_pos_to_screen(field_pos: Vector2) -> Vector2:
 	return _geometry.field_pos_to_screen(field_pos)
-
-func _battle_point_to_prep(point: Vector2) -> Vector2:
-	return DeployGeometry.battle_point_to_prep(point)
 
 func _battle_rect_to_prep(rect: Rect2) -> Rect2:
 	return DeployGeometry.battle_rect_to_prep(rect)

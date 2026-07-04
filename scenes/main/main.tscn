@@ -1,9 +1,13 @@
-[gd_scene load_steps=2 format=3 uid="uid://tinywarcamp_main"]
+[gd_scene load_steps=3 format=3 uid="uid://tinywarcamp_main"]
 
 [ext_resource type="Script" path="res://scripts/main/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/ui/deploy_board_ui.gd" id="2_deploy_board"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
+
+[node name="DeployBoard" type="Node2D" parent="."]
+script = ExtResource("2_deploy_board")
 
 [node name="BattleLayer" type="Node2D" parent="."]
 
