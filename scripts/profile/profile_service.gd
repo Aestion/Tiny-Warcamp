@@ -149,14 +149,16 @@ func _generate_local_uuid() -> String:
 
 
 func _read_json(path: String, fallback: Dictionary) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return fallback.duplicate(true)
-	var text := FileAccess.get_file_as_string(path)
-	var parsed = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("Invalid JSON dictionary at %s" % path)
-		return fallback.duplicate(true)
-	return parsed
+	var backup_path := _backup_path(path)
+	var parsed = _read_json_file(path)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed
+	var backup = _read_json_file(backup_path)
+	if typeof(backup) == TYPE_DICTIONARY:
+		push_warning("Recovered profile JSON from backup %s" % backup_path)
+		_restore_backup(path, backup_path)
+		return backup
+	return fallback.duplicate(true)
 
 
 func _write_json_atomic(path: String, data: Dictionary) -> bool:
@@ -170,7 +172,18 @@ func _write_json_atomic(path: String, data: Dictionary) -> bool:
 	file.close()
 	var global_path := ProjectSettings.globalize_path(path)
 	var global_tmp := ProjectSettings.globalize_path(tmp_path)
+	var backup_path := _backup_path(path)
+	var global_backup := ProjectSettings.globalize_path(backup_path)
 	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(backup_path):
+			var backup_remove_err := DirAccess.remove_absolute(global_backup)
+			if backup_remove_err != OK:
+				push_error("Failed to remove old backup %s: %s" % [backup_path, backup_remove_err])
+				return false
+		var backup_err := DirAccess.copy_absolute(global_path, global_backup)
+		if backup_err != OK:
+			push_error("Failed to back up %s: %s" % [path, backup_err])
+			return false
 		var remove_err := DirAccess.remove_absolute(global_path)
 		if remove_err != OK:
 			push_error("Failed to replace %s: %s" % [path, remove_err])
@@ -178,8 +191,37 @@ func _write_json_atomic(path: String, data: Dictionary) -> bool:
 	var rename_err := DirAccess.rename_absolute(global_tmp, global_path)
 	if rename_err != OK:
 		push_error("Failed to finalize %s: %s" % [path, rename_err])
+		_restore_backup(path, backup_path)
 		return false
 	return true
+
+
+func _read_json_file(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var text := FileAccess.get_file_as_string(path)
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("Invalid JSON dictionary at %s" % path)
+		return null
+	return parsed
+
+
+func _backup_path(path: String) -> String:
+	return "%s.bak" % path
+
+
+func _restore_backup(path: String, backup_path: String) -> bool:
+	if not FileAccess.file_exists(backup_path):
+		return false
+	var global_path := ProjectSettings.globalize_path(path)
+	var global_backup := ProjectSettings.globalize_path(backup_path)
+	if FileAccess.file_exists(path):
+		var remove_err := DirAccess.remove_absolute(global_path)
+		if remove_err != OK:
+			return false
+	var copy_err := DirAccess.copy_absolute(global_backup, global_path)
+	return copy_err == OK
 
 
 func _ensure_dir(path: String) -> void:

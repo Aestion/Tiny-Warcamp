@@ -12,6 +12,8 @@ var mounted := false
 
 func initialize(profile := {}) -> bool:
 	var profile_data: Dictionary = profile if typeof(profile) == TYPE_DICTIONARY else {}
+	if mounted and profile_data.is_empty():
+		return true
 	if profile_data.is_empty() and has_node("/root/ProfileService"):
 		profile_data = get_node("/root/ProfileService").initialize()
 	return mount_profile(profile_data)
@@ -21,6 +23,8 @@ func mount_profile(profile: Dictionary) -> bool:
 	if profile.is_empty() or str(profile.get("profile_id", "")) == "":
 		push_error("Cannot mount save profile without profile_id.")
 		return false
+	if mounted and str(current_profile.get("profile_id", "")) == str(profile.get("profile_id", "")):
+		return true
 	current_profile = profile.duplicate(true)
 	profile_dir = "user://profiles/%s" % str(current_profile["profile_id"])
 	_ensure_dir(profile_dir)
@@ -62,6 +66,16 @@ func save_run(data: Dictionary) -> bool:
 	return ok
 
 
+func load_run_slot(slot_id: String, defaults := {}) -> Dictionary:
+	return read_json("runs/%s.json" % _safe_slot_id(slot_id), defaults)
+
+
+func save_run_slot(slot_id: String, data: Dictionary) -> bool:
+	var payload := _with_save_metadata(data)
+	payload["slot_id"] = _safe_slot_id(slot_id)
+	return write_json("runs/%s.json" % _safe_slot_id(slot_id), payload)
+
+
 func delete_run() -> bool:
 	var path := profile_path("runs/autosave.json")
 	if not FileAccess.file_exists(path):
@@ -77,14 +91,16 @@ func read_json(relative_path: String, fallback := {}) -> Dictionary:
 	if not mounted and not initialize():
 		return _dictionary_fallback(fallback)
 	var path := profile_path(relative_path)
-	if not FileAccess.file_exists(path):
-		return _dictionary_fallback(fallback)
-	var text := FileAccess.get_file_as_string(path)
-	var parsed = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("Invalid JSON dictionary at %s" % path)
-		return _dictionary_fallback(fallback)
-	return parsed
+	var backup_path := _backup_path(path)
+	var parsed = _read_json_file(path)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed
+	var backup = _read_json_file(backup_path)
+	if typeof(backup) == TYPE_DICTIONARY:
+		push_warning("Recovered JSON from backup %s" % backup_path)
+		_restore_backup(path, backup_path)
+		return backup
+	return _dictionary_fallback(fallback)
 
 
 func write_json(relative_path: String, data: Dictionary) -> bool:
@@ -101,7 +117,18 @@ func write_json(relative_path: String, data: Dictionary) -> bool:
 	file.close()
 	var global_path := ProjectSettings.globalize_path(path)
 	var global_tmp := ProjectSettings.globalize_path(tmp_path)
+	var backup_path := _backup_path(path)
+	var global_backup := ProjectSettings.globalize_path(backup_path)
 	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(backup_path):
+			var backup_remove_err := DirAccess.remove_absolute(global_backup)
+			if backup_remove_err != OK:
+				push_error("Failed to remove old backup %s: %s" % [backup_path, backup_remove_err])
+				return false
+		var backup_err := DirAccess.copy_absolute(global_path, global_backup)
+		if backup_err != OK:
+			push_error("Failed to back up %s: %s" % [path, backup_err])
+			return false
 		var remove_err := DirAccess.remove_absolute(global_path)
 		if remove_err != OK:
 			push_error("Failed to replace %s: %s" % [path, remove_err])
@@ -109,6 +136,7 @@ func write_json(relative_path: String, data: Dictionary) -> bool:
 	var rename_err := DirAccess.rename_absolute(global_tmp, global_path)
 	if rename_err != OK:
 		push_error("Failed to finalize %s: %s" % [path, rename_err])
+		_restore_backup(path, backup_path)
 		return false
 	return true
 
@@ -131,6 +159,44 @@ func _dictionary_fallback(fallback) -> Dictionary:
 	if typeof(fallback) == TYPE_DICTIONARY:
 		return fallback.duplicate(true)
 	return {}
+
+
+func _read_json_file(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var text := FileAccess.get_file_as_string(path)
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("Invalid JSON dictionary at %s" % path)
+		return null
+	return parsed
+
+
+func _backup_path(path: String) -> String:
+	return "%s.bak" % path
+
+
+func _restore_backup(path: String, backup_path: String) -> bool:
+	if not FileAccess.file_exists(backup_path):
+		return false
+	var global_path := ProjectSettings.globalize_path(path)
+	var global_backup := ProjectSettings.globalize_path(backup_path)
+	if FileAccess.file_exists(path):
+		var remove_err := DirAccess.remove_absolute(global_path)
+		if remove_err != OK:
+			return false
+	var copy_err := DirAccess.copy_absolute(global_backup, global_path)
+	return copy_err == OK
+
+
+func _safe_slot_id(slot_id: String) -> String:
+	var clean := slot_id.to_lower()
+	for forbidden in ["\\", "/", ":", "*", "?", "\"", "<", ">", "|", "."]:
+		clean = clean.replace(forbidden, "_")
+	clean = clean.strip_edges()
+	if clean == "":
+		return "slot"
+	return clean
 
 
 func _ensure_dir(path: String) -> void:

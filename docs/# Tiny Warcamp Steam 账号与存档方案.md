@@ -254,7 +254,8 @@ scripts/snapshot/snapshot_service.gd
 
 ```text
 SteamService：
-- 初始化 Steam SDK / GodotSteam
+- 当前版本不链接 Steam SDK，只提供可替换适配层
+- 接入 GodotSteam 后初始化 Steam SDK
 - 获取 steam_id64、persona name
 - 查询在线状态
 - 提交成就/统计
@@ -289,6 +290,33 @@ SnapshotService：
 6. 进入主菜单或整备界面
 ```
 
+当前工程落地状态（2026-07-03）：
+
+```text
+已注册 Autoload：
+- PlatformServices
+- ProfileService
+- SaveService
+- SnapshotService
+
+已接入主流程：
+- 启动时创建/读取 ProfileIdentity
+- 以 user://profiles/<profile_id>/runs/autosave.json 保存当前 run
+- 操作后自动保存整备状态
+- 战斗开始/结算保存 latest_lineup.json
+- run 结束写入 progression.json
+- 存档写入保留 .bak 备份，主文件损坏时自动回退
+- SaveService 已提供手动存档槽 API，UI 尚未接入
+- 已新增 Godot headless smoke 测试：test/smoke/account_services_smoke.gd
+
+未接入：
+- Steam SDK / GodotSteam
+- Steam Cloud 后台配置
+- Steam 成就与统计 API
+- 真实幽灵 PvP 后端
+- 多存档槽 UI
+```
+
 ## 8. 数据安全与隐私
 
 第一版尽量少收集数据。
@@ -316,18 +344,21 @@ SnapshotService：
 - 上传快照前写清楚隐私说明
 ```
 
-## 9. 分阶段路线
+## 9. 落地路线
 
-### Phase 0：当前开发期
+### 当前版本：正式架构，无 Steam SDK
 
 ```text
-- 不接 Steam SDK
-- 先实现 ProfileService / SaveService 的本地接口
-- 使用 local_<uuid>
-- 存档结构按未来 Steam profile 设计
+- 不做临时账号系统，不做邮箱/密码/二次登录
+- 已按正式目录结构实现 Profile / Save / Snapshot 服务
+- 当前没有 Steam SDK 时使用 local_<uuid>
+- 所有玩法存档写入 user://profiles/<profile_id>/
+- autosave / progression / snapshot 写入时保留 .bak 容错
+- 底层已支持手动 slot，正式 UI 后续接入
+- SteamService 保持可替换接口，后续接 GodotSteam 不改玩法层
 ```
 
-### Phase 1：Steam 本地身份
+### Steam SDK 接入
 
 ```text
 - 接入 GodotSteam 或等价 Steamworks GDExtension
@@ -337,7 +368,7 @@ SnapshotService：
 - local 存档迁移到 Steam profile
 ```
 
-### Phase 2：Steam Cloud
+### Steam Cloud
 
 ```text
 - 配置 Steam Auto-Cloud
@@ -347,7 +378,7 @@ SnapshotService：
 - 设置开发者-only cloud 测试
 ```
 
-### Phase 3：Steam 成就与统计
+### Steam 成就与统计
 
 ```text
 - 成就：首次通关、特定流派通关、斩首胜利等
@@ -355,7 +386,7 @@ SnapshotService：
 - 离线时缓存，恢复时提交
 ```
 
-### Phase 4：真实幽灵快照后端（可选）
+### 真实幽灵快照后端（可选）
 
 ```text
 - Web API ticket auth
@@ -368,8 +399,8 @@ SnapshotService：
 ## 10. 推荐结论
 
 ```text
-MVP / Demo：
-做本地 Profile + SaveService，预留 SteamIdentity，不做自有账号。
+当前版本：
+已做本地 Profile + SaveService + SnapshotService，预留 SteamIdentity，不做自有账号。
 
 Steam 上架前：
 接 SteamIdentity + Steam Auto-Cloud + 成就统计。

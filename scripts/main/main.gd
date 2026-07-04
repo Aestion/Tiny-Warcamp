@@ -15,6 +15,7 @@ const FLOW_CONFIRM_BATTLE := "confirm_battle"
 const FLOW_CONTINUE_PREP := "continue_prep"
 const FLOW_SHOW_RUN_END := "show_run_end"
 const FLOW_RESTART_RUN := "restart_run"
+const SAVE_SCHEMA_VERSION := 1
 const VIEW_SIZE := Vector2(1280, 720)
 const BATTLE_VIEW_SIZE := Vector2(1280, 720)
 const MAP_RECT := Rect2(Vector2(324, 128), Vector2(624, 351))
@@ -83,6 +84,9 @@ var _last_completed_round := 0
 var _last_result_won := false
 var _last_report := {}
 var _last_placement_error := ""
+var _current_profile := {}
+var _autosave_enabled := false
+var _run_completion_recorded := false
 var _flow_overlay: CanvasLayer
 var _flow_dim: ColorRect
 var _flow_panel: PanelContainer
@@ -96,6 +100,7 @@ var _flow_secondary_action := ""
 func _ready() -> void:
 	rng.randomize()
 	deploy_rect = _battle_rect_to_prep(BLUE_BATTLE_DEPLOY_RECT)
+	_initialize_account_services()
 	_apply_ui_style()
 	_build_flow_overlay()
 	reroll_button.pressed.connect(_reroll_shop)
@@ -106,12 +111,196 @@ func _ready() -> void:
 	field_zone.set_drag_forwarding(_field_get_drag_data, _field_can_drop, _field_drop)
 	stash_panel.set_drag_forwarding(Callable(), _stash_can_drop, _stash_drop)
 	sell_button.set_drag_forwarding(Callable(), _sell_can_drop, _sell_drop)
-	_seed_starting_state()
-	_roll_shop(true)
-	bottom_msg = "侦察敌情，调整阵型，然后开战。"
-	_redraw_all()
 	prep_ui.visible = false
-	_show_start_overlay()
+	if _load_saved_run():
+		_autosave_enabled = true
+		bottom_msg = "已读取 %s 存档。" % _profile_display_text()
+		_redraw_all()
+		if run_state == RUN_PLAYING:
+			_show_resume_overlay()
+		else:
+			_show_run_end_overlay()
+	else:
+		_seed_starting_state()
+		_roll_shop(true)
+		bottom_msg = "侦察敌情，调整阵型，然后开战。"
+		_redraw_all()
+		_show_start_overlay()
+
+
+func _initialize_account_services() -> void:
+	if has_node("/root/PlatformServices"):
+		get_node("/root/PlatformServices").initialize()
+	if has_node("/root/ProfileService"):
+		_current_profile = get_node("/root/ProfileService").initialize()
+	if has_node("/root/SaveService"):
+		get_node("/root/SaveService").initialize(_current_profile)
+	if has_node("/root/SnapshotService"):
+		get_node("/root/SnapshotService").initialize()
+
+
+func _load_saved_run() -> bool:
+	if not has_node("/root/SaveService"):
+		return false
+	var data: Dictionary = get_node("/root/SaveService").load_run({})
+	if data.is_empty():
+		return false
+	return _apply_saved_run(data)
+
+
+func _apply_saved_run(data: Dictionary) -> bool:
+	var saved_stash = data.get("stash", [])
+	var saved_shop = data.get("shop", [])
+	if typeof(saved_stash) != TYPE_ARRAY or typeof(saved_shop) != TYPE_ARRAY:
+		return false
+	gold = int(data.get("gold", STARTING_GOLD))
+	lives = int(data.get("lives", STARTING_LIVES))
+	wins = int(data.get("wins", 0))
+	round_index = maxi(1, int(data.get("round_index", 1)))
+	total_score = int(data.get("total_score", 0))
+	last_battle_score = int(data.get("last_battle_score", 0))
+	run_state = str(data.get("run_state", RUN_PLAYING))
+	if not [RUN_PLAYING, RUN_WON, RUN_LOST].has(run_state):
+		run_state = RUN_PLAYING
+	_last_income = int(data.get("last_income", 0))
+	_last_completed_round = int(data.get("last_completed_round", 0))
+	_last_result_won = bool(data.get("last_result_won", false))
+	_last_report = data.get("last_report", {}) if typeof(data.get("last_report", {})) == TYPE_DICTIONARY else {}
+	_run_completion_recorded = bool(data.get("run_completion_recorded", false))
+	stash.clear()
+	for entry in saved_stash:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var id := str(entry.get("id", ""))
+		if not _is_known_item_id(id):
+			continue
+		var pos := _json_to_pos(entry.get("pos", {}))
+		var deployed := bool(entry.get("deployed", false)) and GameDB.type_for(id) != GameDB.TYPE_MATERIAL
+		if pos.x < 0.0 or pos.y < 0.0:
+			deployed = false
+		stash.append({
+			"id": id,
+			"deployed": deployed,
+			"pos": pos,
+		})
+	if stash.is_empty():
+		return false
+	shop.clear()
+	for entry in saved_shop:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var id := str(entry.get("id", ""))
+		if _is_known_item_id(id):
+			shop.append({"id": id, "locked": bool(entry.get("locked", false))})
+	if shop.is_empty():
+		_roll_shop(true)
+	selected.clear()
+	return true
+
+
+func _export_run_state() -> Dictionary:
+	var saved_stash := []
+	for item in stash:
+		saved_stash.append({
+			"id": str(item.get("id", "")),
+			"deployed": bool(item.get("deployed", false)),
+			"pos": _pos_to_json(item.get("pos", Vector2(-1.0, -1.0))),
+		})
+	var saved_shop := []
+	for entry in shop:
+		saved_shop.append({
+			"id": str(entry.get("id", "")),
+			"locked": bool(entry.get("locked", false)),
+		})
+	return {
+		"schema_version": SAVE_SCHEMA_VERSION,
+		"gold": gold,
+		"lives": lives,
+		"wins": wins,
+		"target_wins": TARGET_WINS,
+		"round_index": round_index,
+		"total_score": total_score,
+		"last_battle_score": last_battle_score,
+		"run_state": run_state,
+		"stash": saved_stash,
+		"shop": saved_shop,
+		"last_income": _last_income,
+		"last_completed_round": _last_completed_round,
+		"last_result_won": _last_result_won,
+		"last_report": _last_report.duplicate(true),
+		"run_completion_recorded": _run_completion_recorded,
+	}
+
+
+func _save_current_run() -> void:
+	if not _autosave_enabled or not has_node("/root/SaveService"):
+		return
+	get_node("/root/SaveService").save_run(_export_run_state())
+
+
+func _save_lineup_snapshot() -> void:
+	if not has_node("/root/SnapshotService"):
+		return
+	get_node("/root/SnapshotService").save_latest_lineup(_deployed_entries(), {
+		"wins": wins,
+		"lives": lives,
+		"round_index": round_index,
+		"score": total_score,
+		"run_state": run_state,
+	})
+
+
+func _record_run_completion() -> void:
+	if _run_completion_recorded or run_state == RUN_PLAYING or not has_node("/root/SaveService"):
+		return
+	var progression: Dictionary = get_node("/root/SaveService").load_progression({
+		"schema_version": SAVE_SCHEMA_VERSION,
+		"runs_played": 0,
+		"runs_won": 0,
+		"runs_lost": 0,
+		"best_score": 0,
+		"best_wins": 0,
+	})
+	progression["runs_played"] = int(progression.get("runs_played", 0)) + 1
+	if run_state == RUN_WON:
+		progression["runs_won"] = int(progression.get("runs_won", 0)) + 1
+	else:
+		progression["runs_lost"] = int(progression.get("runs_lost", 0)) + 1
+	progression["best_score"] = maxi(int(progression.get("best_score", 0)), total_score)
+	progression["best_wins"] = maxi(int(progression.get("best_wins", 0)), wins)
+	progression["last_score"] = total_score
+	progression["last_wins"] = wins
+	progression["last_run_state"] = run_state
+	progression["last_completed_at"] = Time.get_unix_time_from_system()
+	get_node("/root/SaveService").save_progression(progression)
+	_run_completion_recorded = true
+
+
+func _profile_display_text() -> String:
+	var provider := str(_current_profile.get("provider", "local"))
+	if provider == "steam":
+		return "Steam"
+	return "本地 Profile"
+
+
+func _pos_to_json(pos) -> Dictionary:
+	if pos is Vector2:
+		return {"x": float(pos.x), "y": float(pos.y)}
+	if typeof(pos) == TYPE_DICTIONARY:
+		return {"x": float(pos.get("x", -1.0)), "y": float(pos.get("y", -1.0))}
+	return {"x": -1.0, "y": -1.0}
+
+
+func _json_to_pos(pos) -> Vector2:
+	if pos is Vector2:
+		return pos
+	if typeof(pos) == TYPE_DICTIONARY:
+		return Vector2(float(pos.get("x", -1.0)), float(pos.get("y", -1.0)))
+	return Vector2(-1.0, -1.0)
+
+
+func _is_known_item_id(id: String) -> bool:
+	return GameDB.UNITS.has(id) or GameDB.BUILDINGS.has(id) or GameDB.MATERIALS.has(id)
 
 func _cn(id: String) -> String:
 	return str(CN_NAMES.get(id, GameDB.display_name(id)))
@@ -286,6 +475,7 @@ func _handle_flow_action(action: String) -> void:
 		FLOW_RESTART_RUN:
 			_reset_run()
 			_roll_shop(true)
+			_autosave_enabled = true
 			prep_ui.visible = true
 			bottom_msg = "新的一局开始，准备迎战第 1 波。"
 			_hide_flow()
@@ -300,9 +490,18 @@ func _show_start_overlay() -> void:
 	body += "评分：每场按击破、存活、核心血量、建筑和速胜奖励计分，通关时再结算剩余生命与金币。"
 	_show_flow("新一局", body, "开始整备", FLOW_BEGIN_RUN)
 
+func _show_resume_overlay() -> void:
+	var body := "已载入%s存档。\n\n" % _profile_display_text()
+	body += "当前进度：第 %d 轮，胜场 %d/%d，生命 %d，金币 %d。\n" % [round_index, wins, TARGET_WINS, lives, gold]
+	body += "累计得分：%d\n" % total_score
+	body += "当前阵容：%s\n\n" % _entries_summary(_deployed_entries())
+	body += "继续会从整备阶段恢复；重新开始会覆盖当前 autosave。"
+	_show_flow("继续战役", body, "继续整备", FLOW_CONTINUE_PREP, "重新开始", FLOW_RESTART_RUN)
+
 func _begin_run_from_overlay() -> void:
 	_reset_run()
 	_roll_shop(true)
+	_autosave_enabled = true
 	prep_ui.visible = true
 	bottom_msg = "侦察敌情，调整阵型，然后开战。"
 	_hide_flow()
@@ -763,6 +962,8 @@ func _launch_pending_battle() -> void:
 		_hide_flow()
 		prep_ui.visible = true
 		return
+	_save_lineup_snapshot()
+	_save_current_run()
 	prep_ui.visible = false
 	_hide_flow()
 	active_battle = BattleScene.instantiate()
@@ -802,6 +1003,9 @@ func _on_battle_result(player_won: bool, _message: String, report := {}) -> void
 	elif lives <= 0:
 		run_state = RUN_LOST
 		bottom_msg = "在第 %d 轮失败，本局结束。最终得分 %d。" % [_last_completed_round, total_score]
+	if run_state != RUN_PLAYING:
+		_record_run_completion()
+		_save_lineup_snapshot()
 	if run_state == RUN_PLAYING:
 		_roll_shop()
 	prep_ui.visible = true
@@ -873,6 +1077,11 @@ func _reset_run() -> void:
 	total_score = 0
 	last_battle_score = 0
 	run_state = RUN_PLAYING
+	_last_income = 0
+	_last_completed_round = 0
+	_last_result_won = false
+	_last_report = {}
+	_run_completion_recorded = false
 	stash.clear()
 	selected.clear()
 	_seed_starting_state()
@@ -945,6 +1154,7 @@ func _redraw_all() -> void:
 	var can_combine := selected.size() == 2 and GameDB.find_recipe(stash[selected[0]]["id"], stash[selected[1]]["id"]) != ""
 	combine_button.disabled = run_state != RUN_PLAYING or not can_combine
 	sell_button.disabled = run_state != RUN_PLAYING or selected.is_empty()
+	_save_current_run()
 	queue_redraw()
 
 func _redraw_status() -> void:

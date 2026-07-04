@@ -35,6 +35,8 @@ func create_lineup_snapshot(entries: Array, meta := {}) -> Dictionary:
 		var id := str(entry.get("id", ""))
 		if id == "":
 			continue
+		if not _is_known_item_id(id):
+			continue
 		var pos = entry.get("pos", Vector2.ZERO)
 		normalized_entries.append({
 			"id": id,
@@ -116,3 +118,7 @@ func _make_snapshot_id(now: int) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	return "snap_%d_%08x" % [now, rng.randi()]
+
+
+func _is_known_item_id(id: String) -> bool:
+	return GameDB.UNITS.has(id) or GameDB.BUILDINGS.has(id) or GameDB.MATERIALS.has(id)
