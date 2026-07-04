@@ -2,6 +2,7 @@
 
 const BattleScene := preload("res://scenes/battle/battle_scene.tscn")
 const Economy = preload("res://scripts/run/economy.gd")
+const CardHelpers = preload("res://scripts/ui/card_helpers.gd")
 
 const STASH_CAPACITY := 10
 const BASE_POP := 6
@@ -30,16 +31,6 @@ const UI_GREEN := Color(0.28, 0.72, 0.42)
 const UI_RED := Color(0.92, 0.34, 0.30)
 const DEPLOY_NAV_SAMPLE := 12.0
 const DEPLOY_NAV_CLEARANCE := 5.0
-
-const CN_NAMES := {
-	"pawn": "步兵", "warrior": "战士", "archer": "弓手", "lancer": "枪骑", "monk": "修士",
-	"pawn_ii": "步兵 II", "warrior_ii": "战士 II", "archer_ii": "弓手 II", "lancer_ii": "枪骑 II", "monk_ii": "修士 II",
-	"shield_guard": "盾卫", "sword_guard": "剑卫", "marksman": "神射手", "heavy_cavalry": "重骑", "bishop": "主教",
-	"tower": "守卫塔", "barracks": "兵营", "banner": "军旗", "monastery": "修道院", "house": "民居",
-	"arrow_tower": "强弩塔", "elite_barracks": "精兵营", "war_banner": "战争旗", "great_monastery": "大修道院",
-	"house_ii": "民居 II", "house_iii": "民居 III",
-	"blade": "利刃", "armor": "重甲", "arrow": "羽箭", "medicine": "圣药", "banner_mat": "战旗", "stone": "石料",
-}
 
 @onready var battle_layer: Node2D = $BattleLayer
 @onready var prep_ui: CanvasLayer = $PrepUI
@@ -338,9 +329,6 @@ func _json_to_pos(pos) -> Vector2:
 func _is_known_item_id(id: String) -> bool:
 	return GameDB.UNITS.has(id) or GameDB.BUILDINGS.has(id) or GameDB.MATERIALS.has(id)
 
-func _cn(id: String) -> String:
-	return str(CN_NAMES.get(id, GameDB.display_name(id)))
-
 func _apply_ui_style() -> void:
 	for panel in [top_bar, shop_panel, stash_panel, bottom_bar]:
 		var style := StyleBoxFlat.new()
@@ -375,35 +363,11 @@ func _apply_ui_style() -> void:
 	auto_button.text = "自动布阵"
 	combine_button.text = "合成"
 	sell_button.text = "卖出"
-	_style_button(start_button, UI_GOLD)
-	_style_button(reroll_button, UI_GREEN.darkened(0.15))
-	_style_button(auto_button, Color(0.22, 0.47, 0.38))
-	_style_button(combine_button, Color(0.24, 0.46, 0.68))
-	_style_button(sell_button, Color(0.38, 0.32, 0.28))
-
-func _style_button(button: Button, color: Color) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = color
-	normal.corner_radius_top_left = 5
-	normal.corner_radius_top_right = 5
-	normal.corner_radius_bottom_left = 5
-	normal.corner_radius_bottom_right = 5
-	normal.content_margin_left = 8
-	normal.content_margin_right = 8
-	normal.content_margin_top = 4
-	normal.content_margin_bottom = 4
-	var hover := normal.duplicate()
-	hover.bg_color = color.lightened(0.12)
-	var pressed := normal.duplicate()
-	pressed.bg_color = color.darkened(0.10)
-	var disabled := normal.duplicate()
-	disabled.bg_color = Color(0.18, 0.20, 0.18)
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("disabled", disabled)
-	button.add_theme_color_override("font_color", Color.WHITE)
-	button.add_theme_color_override("font_disabled_color", Color(0.62, 0.66, 0.60))
+	CardHelpers.style_button(start_button, UI_GOLD)
+	CardHelpers.style_button(reroll_button, UI_GREEN.darkened(0.15))
+	CardHelpers.style_button(auto_button, Color(0.22, 0.47, 0.38))
+	CardHelpers.style_button(combine_button, Color(0.24, 0.46, 0.68))
+	CardHelpers.style_button(sell_button, Color(0.38, 0.32, 0.28))
 
 func _build_flow_overlay() -> void:
 	_flow_overlay = CanvasLayer.new()
@@ -464,13 +428,13 @@ func _build_flow_overlay() -> void:
 	_flow_secondary = Button.new()
 	_flow_secondary.custom_minimum_size = Vector2(150, 42)
 	_flow_secondary.pressed.connect(_on_flow_secondary_pressed)
-	_style_button(_flow_secondary, Color(0.28, 0.34, 0.32))
+	CardHelpers.style_button(_flow_secondary, Color(0.28, 0.34, 0.32))
 	buttons.add_child(_flow_secondary)
 
 	_flow_primary = Button.new()
 	_flow_primary.custom_minimum_size = Vector2(180, 42)
 	_flow_primary.pressed.connect(_on_flow_primary_pressed)
-	_style_button(_flow_primary, UI_GOLD.darkened(0.05))
+	CardHelpers.style_button(_flow_primary, UI_GOLD.darkened(0.05))
 	buttons.add_child(_flow_primary)
 
 	_flow_overlay.visible = false
@@ -581,9 +545,9 @@ func _buy_shop_slot(index: int) -> void:
 	if result == rc.BUY_OK:
 		var bought_id := str(rc.stash[rc.stash.size() - 1]["id"])
 		if GameDB.type_for(bought_id) == GameDB.TYPE_MATERIAL:
-			bottom_msg = "买入 %s。素材需要和对应单位或建筑合成。" % _cn(bought_id)
+			bottom_msg = "买入 %s。素材需要和对应单位或建筑合成。" % CardHelpers.cn(bought_id)
 		else:
-			bottom_msg = "买入 %s。选中后放到营地空位即可上场。" % _cn(bought_id)
+			bottom_msg = "买入 %s。选中后放到营地空位即可上场。" % CardHelpers.cn(bought_id)
 	elif result == rc.BUY_NOT_PLAYING:
 		bottom_msg = "请先开始新的一局。"
 	elif result == rc.BUY_BENCH_FULL:
@@ -641,9 +605,9 @@ func _combine_indices(a: int, b: int) -> void:
 	if bool(item["deployed"]) and not _can_place_item(result, pos, new_index):
 		stash[new_index]["deployed"] = false
 		stash[new_index]["pos"] = Vector2(-1.0, -1.0)
-		bottom_msg = "合成出 %s，但场上空间不足，需要重新放置。" % _cn(result)
+		bottom_msg = "合成出 %s，但场上空间不足，需要重新放置。" % CardHelpers.cn(result)
 	else:
-		bottom_msg = "合成出 %s。" % _cn(result)
+		bottom_msg = "合成出 %s。" % CardHelpers.cn(result)
 	selected.clear()
 	selected.append(stash.size() - 1)
 	_redraw_all()
@@ -722,7 +686,7 @@ func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
 			return
 		stash[occupied]["deployed"] = false
 		stash[occupied]["pos"] = Vector2(-1.0, -1.0)
-		bottom_msg = "撤下 %s。" % _cn(str(stash[occupied]["id"]))
+		bottom_msg = "撤下 %s。" % CardHelpers.cn(str(stash[occupied]["id"]))
 		_redraw_all()
 		return
 	if occupied >= 0 and not selected.is_empty():
@@ -744,13 +708,13 @@ func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
 		_redraw_all()
 		return
 	if not _can_place_item(id, field_pos, index):
-		bottom_msg = _placement_failure_text("%s 放不下，空间不足。" % _cn(id))
+		bottom_msg = _placement_failure_text("%s 放不下，空间不足。" % CardHelpers.cn(id))
 		_redraw_all()
 		return
 	stash[index]["deployed"] = true
 	stash[index]["pos"] = field_pos
 	selected.clear()
-	bottom_msg = "已部署 %s。" % _cn(id)
+	bottom_msg = "已部署 %s。" % CardHelpers.cn(id)
 	_redraw_all()
 
 func _item_at_point(screen_pos: Vector2) -> int:
@@ -771,10 +735,10 @@ func _can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
 	var center := _field_pos_to_screen(field_pos)
 	var bounds := _footprint_bounds(id, center)
 	if bounds.position.x < deploy_rect.position.x or bounds.end.x > deploy_rect.end.x:
-		_last_placement_error = "%s 超出部署区边界。" % _cn(id)
+		_last_placement_error = "%s 超出部署区边界。" % CardHelpers.cn(id)
 		return false
 	if bounds.position.y < deploy_rect.position.y or bounds.end.y > deploy_rect.end.y:
-		_last_placement_error = "%s 超出部署区边界。" % _cn(id)
+		_last_placement_error = "%s 超出部署区边界。" % CardHelpers.cn(id)
 		return false
 	for i in stash.size():
 		if i == moving_index or not bool(stash[i]["deployed"]):
@@ -782,10 +746,10 @@ func _can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
 		var other_id := str(stash[i]["id"])
 		var other_center := _field_pos_to_screen(stash[i]["pos"])
 		if _footprints_overlap(id, center, other_id, other_center):
-			_last_placement_error = "%s 会和 %s 重叠。" % [_cn(id), _cn(other_id)]
+			_last_placement_error = "%s 会和 %s 重叠。" % [CardHelpers.cn(id), CardHelpers.cn(other_id)]
 			return false
 	if GameDB.type_for(id) == GameDB.TYPE_BUILDING and not _deployment_path_is_open(id, center, moving_index):
-		_last_placement_error = "%s 会封闭核心基地通往战场的道路。" % _cn(id)
+		_last_placement_error = "%s 会封闭核心基地通往战场的道路。" % CardHelpers.cn(id)
 		return false
 	return true
 
@@ -1023,7 +987,7 @@ func _entries_summary(entries: Array) -> String:
 	var parts := []
 	for id in counts.keys():
 		var count := int(counts[id])
-		parts.append("%s x%d" % [_cn(str(id)), count])
+		parts.append("%s x%d" % [CardHelpers.cn(str(id)), count])
 	var text := ""
 	for i in parts.size():
 		if i > 0:
@@ -1132,7 +1096,7 @@ func _make_item_card(id: String, in_stash: bool, locked := false, is_selected :=
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.add_theme_stylebox_override("panel", _card_style(id, is_selected, can_combine, deployed))
+	card.add_theme_stylebox_override("panel", CardHelpers.card_style(id, is_selected, can_combine, deployed))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -1143,7 +1107,7 @@ func _make_item_card(id: String, in_stash: bool, locked := false, is_selected :=
 	icon.size = Vector2(46, 46)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = _texture_for_item(id, 0)
+	icon.texture = CardHelpers.texture_for_item(id, 0)
 	row.add_child(icon)
 
 	var info := VBoxContainer.new()
@@ -1156,20 +1120,20 @@ func _make_item_card(id: String, in_stash: bool, locked := false, is_selected :=
 	info.add_child(top)
 
 	var title := Label.new()
-	title.text = _cn(id)
+	title.text = CardHelpers.cn(id)
 	title.add_theme_font_size_override("font_size", 15)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	top.add_child(title)
 
 	var tag := Label.new()
-	tag.text = _status_tag(id, deployed)
+	tag.text = CardHelpers.status_tag(id, deployed)
 	tag.add_theme_font_size_override("font_size", 12)
-	tag.modulate = _color_for_item(id, is_selected, can_combine)
+	tag.modulate = CardHelpers.color_for_item(id, is_selected, can_combine)
 	top.add_child(tag)
 
 	var type_label := Label.new()
-	type_label.text = _summary_for_item(id)
+	type_label.text = CardHelpers.summary_for_item(id)
 	type_label.add_theme_font_size_override("font_size", 12)
 	type_label.modulate = Color(0.80, 0.86, 0.78)
 	type_label.clip_text = true
@@ -1191,7 +1155,7 @@ func _make_shop_card(id: String, index: int, locked := false, recipe_note := "",
 	card.custom_minimum_size = Vector2(280, 118)
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _card_style(id, false, can_combine, false))
+	card.add_theme_stylebox_override("panel", CardHelpers.card_style(id, false, can_combine, false))
 
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 6)
@@ -1206,7 +1170,7 @@ func _make_shop_card(id: String, index: int, locked := false, recipe_note := "",
 	icon.size = Vector2(44, 44)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = _texture_for_item(id, 0)
+	icon.texture = CardHelpers.texture_for_item(id, 0)
 	row.add_child(icon)
 
 	var info := VBoxContainer.new()
@@ -1215,13 +1179,13 @@ func _make_shop_card(id: String, index: int, locked := false, recipe_note := "",
 	row.add_child(info)
 
 	var title := Label.new()
-	title.text = "%s%s" % [_cn(id), "  锁定" if locked else ""]
+	title.text = "%s%s" % [CardHelpers.cn(id), "  锁定" if locked else ""]
 	title.add_theme_font_size_override("font_size", 15)
 	title.clip_text = true
 	info.add_child(title)
 
 	var type_label := Label.new()
-	type_label.text = _summary_for_item(id)
+	type_label.text = CardHelpers.summary_for_item(id)
 	type_label.add_theme_font_size_override("font_size", 12)
 	type_label.modulate = Color(0.80, 0.86, 0.78)
 	type_label.clip_text = true
@@ -1244,122 +1208,27 @@ func _make_shop_card(id: String, index: int, locked := false, recipe_note := "",
 	buy.disabled = gold < GameDB.cost_for(id) or _run_controller().bench_count() >= STASH_CAPACITY
 	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buy.pressed.connect(_buy_shop_slot.bind(index))
-	_style_button(buy, UI_GREEN.darkened(0.10))
+	CardHelpers.style_button(buy, UI_GREEN.darkened(0.10))
 	actions.add_child(buy)
 
 	var lock := Button.new()
 	lock.text = "解锁" if locked else "锁定"
 	lock.custom_minimum_size = Vector2(70, 28)
 	lock.pressed.connect(_toggle_shop_lock.bind(index))
-	_style_button(lock, Color(0.30, 0.34, 0.36))
+	CardHelpers.style_button(lock, Color(0.30, 0.34, 0.36))
 	actions.add_child(lock)
 	return card
-
-func _card_style(id: String, is_selected: bool, can_combine := false, deployed := false) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.10, 0.14, 0.12, 0.98) if deployed else Color(0.08, 0.11, 0.10, 0.98)
-	style.border_width_left = 3
-	style.border_width_top = 3
-	style.border_width_right = 3
-	style.border_width_bottom = 3
-	style.border_color = _color_for_item(id, is_selected, can_combine)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	style.content_margin_left = 9
-	style.content_margin_right = 9
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	return style
-
-func _status_tag(id: String, deployed: bool) -> String:
-	if GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
-		return "素材"
-	return "上场" if deployed else "待命"
-
-func _summary_for_item(id: String) -> String:
-	var type := GameDB.type_for(id)
-	var def := GameDB.def_for(id)
-	if type == GameDB.TYPE_UNIT:
-		if def.has("heal"):
-			return "%s  血 %d  治疗 %d  射程 %d" % [_role_label_for(id), int(def.hp), int(def.heal), int(def.range)]
-		return "%s  血 %d  攻 %d  射程 %d" % [_role_label_for(id), int(def.hp), int(def.damage), int(def.range)]
-	if type == GameDB.TYPE_BUILDING:
-		if def.has("pop_bonus"):
-			return "民生  人口 +%d  血 %d" % [int(def.pop_bonus), int(def.hp)]
-		if def.has("spawn"):
-			return "兵营  生成 %s  血 %d" % [_cn(str(def.spawn)), int(def.hp)]
-		if def.has("heal"):
-			return "支援  治疗 %d  范围 %d" % [int(def.heal), int(def.range)]
-		if def.has("buff_damage"):
-			return "军旗  攻击 +%d  范围 %d" % [int(def.buff_damage), int(def.buff_radius)]
-		return "防御  攻 %d  范围 %d" % [int(def.get("damage", 0)), int(def.get("range", 0))]
-	return "素材  用于合成进阶"
-
-func _role_label_for(id: String) -> String:
-	if id == "shield_guard":
-		return "坦克"
-	if id == "sword_guard":
-		return "决斗"
-	if id == "marksman":
-		return "狙击"
-	if id == "heavy_cavalry":
-		return "突袭"
-	if id == "bishop":
-		return "治疗"
-	if id.contains("archer"):
-		return "远程"
-	if id.contains("lancer"):
-		return "侧翼"
-	if id.contains("monk"):
-		return "治疗"
-	if id.contains("warrior"):
-		return "前排"
-	return "士兵"
-func _color_for_item(id: String, is_selected: bool, can_combine := false) -> Color:
-	if is_selected:
-		return Color(1.0, 0.9, 0.25)
-	if can_combine:
-		return Color(0.45, 1.0, 0.48)
-	var type := GameDB.type_for(id)
-	if type == GameDB.TYPE_UNIT:
-		return Color(0.28, 0.68, 1.0)
-	if type == GameDB.TYPE_BUILDING:
-		return Color(0.78, 0.58, 0.28)
-	return Color(0.65, 0.45, 0.95)
-
-func _texture_for_item(id: String, team := 0) -> Texture2D:
-	var type := GameDB.type_for(id)
-	var def := GameDB.def_for(id)
-	if type == GameDB.TYPE_MATERIAL:
-		return load(str(def.get("icon", "")))
-	var path := str(def.blue if team == 0 else def.red)
-	var texture: Texture2D = load(path)
-	if type == GameDB.TYPE_UNIT:
-		return _first_frame_texture(texture)
-	return texture
-
-func _first_frame_texture(texture: Texture2D) -> Texture2D:
-	if not texture:
-		return null
-	if texture.get_width() <= texture.get_height():
-		return texture
-	var atlas := AtlasTexture.new()
-	atlas.atlas = texture
-	atlas.region = Rect2(Vector2.ZERO, Vector2(texture.get_height(), texture.get_height()))
-	return atlas
 
 func _shop_recipe_note(id: String) -> String:
 	if selected.size() == 1:
 		var selected_id := str(stash[selected[0]]["id"])
 		var result := GameDB.find_recipe(selected_id, id)
 		if result != "":
-			return "可合成 → %s" % _cn(result)
+			return "可合成 → %s" % CardHelpers.cn(result)
 	for recipe in GameDB.recipes_for(id):
 		var partner := _partner_for_recipe(recipe, id)
 		if _has_stash_item(partner):
-			return "买入可合成 → %s" % _cn(str(recipe["result"]))
+			return "买入可合成 → %s" % CardHelpers.cn(str(recipe["result"]))
 	return ""
 
 func _stash_recipe_note(index: int) -> String:
@@ -1368,16 +1237,16 @@ func _stash_recipe_note(index: int) -> String:
 		var selected_id := str(stash[selected[0]]["id"])
 		var result := GameDB.find_recipe(selected_id, id)
 		if result != "":
-			return "可合成 → %s" % _cn(result)
+			return "可合成 → %s" % CardHelpers.cn(result)
 	if selected.has(index):
 		var recipe := _first_recipe_for(id)
 		if recipe.is_empty():
 			return "已选中"
-		return "配对 %s 可合成" % _cn(_partner_for_recipe(recipe, id))
+		return "配对 %s 可合成" % CardHelpers.cn(_partner_for_recipe(recipe, id))
 	for recipe in GameDB.recipes_for(id):
 		var partner := _partner_for_recipe(recipe, id)
 		if _has_stash_item(partner, index):
-			return "可合成 → %s" % _cn(str(recipe["result"]))
+			return "可合成 → %s" % CardHelpers.cn(str(recipe["result"]))
 	return "已上场" if bool(stash[index]["deployed"]) else "待部署"
 func _partner_for_recipe(recipe: Dictionary, id: String) -> String:
 	return str(recipe["b"]) if str(recipe["a"]) == id else str(recipe["a"])
@@ -1397,7 +1266,7 @@ func _has_stash_item(id: String, except_index := -1) -> bool:
 func _make_drag_preview(id: String) -> Control:
 	var wrap := Control.new()
 	var tex := TextureRect.new()
-	tex.texture = _texture_for_item(id, 0)
+	tex.texture = CardHelpers.texture_for_item(id, 0)
 	tex.custom_minimum_size = Vector2(50, 50)
 	tex.size = Vector2(50, 50)
 	tex.position = Vector2(-25, -25)
@@ -1449,11 +1318,11 @@ func _field_drop(at_position: Vector2, data) -> void:
 		bottom_msg = _placement_failure_text("那里放不下，空间不足。")
 	elif str(data.get("source")) == "field":
 		stash[idx]["pos"] = fp
-		bottom_msg = "移动了 %s。" % _cn(str(stash[idx]["id"]))
+		bottom_msg = "移动了 %s。" % CardHelpers.cn(str(stash[idx]["id"]))
 	else:
 		stash[idx]["deployed"] = true
 		stash[idx]["pos"] = fp
-		bottom_msg = "部署了 %s。" % _cn(str(stash[idx]["id"]))
+		bottom_msg = "部署了 %s。" % CardHelpers.cn(str(stash[idx]["id"]))
 	_field_preview_pos = Vector2(-1.0, -1.0)
 	selected.clear()
 	_redraw_all()
@@ -1511,7 +1380,7 @@ func _withdraw_index(idx: int) -> void:
 		return
 	stash[idx]["deployed"] = false
 	stash[idx]["pos"] = Vector2(-1.0, -1.0)
-	bottom_msg = "撤下了 %s。" % _cn(str(stash[idx]["id"]))
+	bottom_msg = "撤下了 %s。" % CardHelpers.cn(str(stash[idx]["id"]))
 	selected.clear()
 	_redraw_all()
 
@@ -1519,7 +1388,7 @@ func _sell_index(idx: int) -> void:
 	if run_state != RUN_PLAYING or idx < 0 or idx >= stash.size():
 		return
 	var refund := int(floor(GameDB.cost_for(stash[idx]["id"]) * 0.5))
-	var disp := _cn(str(stash[idx]["id"]))
+	var disp := CardHelpers.cn(str(stash[idx]["id"]))
 	stash.remove_at(idx)
 	gold += refund
 	selected.clear()
@@ -1571,7 +1440,7 @@ func _draw_deployed_item(index: int) -> void:
 	_draw_footprint(id, center + Vector2(0, 8), Color(0.02, 0.04, 0.03, 0.28), Color(0.0, 0.0, 0.0, 0.0), 0.0)
 	if selected.has(index):
 		_draw_footprint(id, center, Color(1.0, 0.85, 0.22, 0.14), Color(1.0, 0.88, 0.22), 3.0, 7.0)
-	var texture: Texture2D = _texture_for_item(id, 0)
+	var texture: Texture2D = CardHelpers.texture_for_item(id, 0)
 	if texture:
 		var target_size := Vector2(36, 36) if GameDB.type_for(id) == GameDB.TYPE_UNIT else Vector2(48, 42)
 		if id.contains("banner"):
@@ -1579,7 +1448,7 @@ func _draw_deployed_item(index: int) -> void:
 		draw_texture_rect(texture, Rect2(center - target_size * 0.5, target_size), false)
 	var label_pos := center + Vector2(-radius - 8.0, radius + 14.0)
 	draw_rect(Rect2(label_pos + Vector2(-4, -14), Vector2(radius * 2.0 + 18.0, 18.0)), Color(0.04, 0.07, 0.05, 0.72))
-	draw_string(ThemeDB.fallback_font, label_pos, _cn(id), HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 + 10.0, 12, Color.WHITE)
+	draw_string(ThemeDB.fallback_font, label_pos, CardHelpers.cn(id), HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 + 10.0, 12, Color.WHITE)
 
 func _draw_deployed_building_effects() -> void:
 	for item in stash:
