@@ -56,14 +56,19 @@ func take_damage(amount: int) -> void:
 	_update_health_bar()
 	_flash_hit()
 	_spawn_damage_number(remaining)
+	if battle_scene and battle_scene.has_method("_record_damage"):
+		battle_scene._record_damage(team, remaining)
 	if hp <= 0:
 		die()
 
 func receive_heal(amount: int) -> void:
 	if is_dead:
 		return
+	var gained := mini(amount, max_hp - hp)
 	hp = min(hp + amount, max_hp)
 	_update_health_bar()
+	if gained > 0 and battle_scene and battle_scene.has_method("_record_heal"):
+		battle_scene._record_heal(team, gained)
 
 func apply_stun(duration: float) -> void:
 	if is_dead:

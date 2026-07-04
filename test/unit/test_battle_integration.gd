@@ -25,6 +25,11 @@ func test_battle_runs_with_all_mechanism_units() -> void:
 		{"id": "archer", "pos": Vector2(0.18, 0.38)},
 	])
 	add_child_autoqfree(bs)
-	for i in 60:
+	for i in 90:
 		await get_tree().physics_frame
-	assert_true(is_instance_valid(bs), "battle scene survived 60 physics frames with all mechanism units")
+	assert_true(is_instance_valid(bs), "battle scene survived 90 physics frames with all mechanism units")
+	bs._end_battle("限时结束，测试收尾")
+	var report: Dictionary = bs.battle_report
+	assert_true(report.has("blue_damage") and report.has("red_damage"), "report has damage fields")
+	assert_true(report.has("blue_heal") and report.has("loss_cause"), "report has heal + loss_cause")
+	assert_true(str(report.get("loss_cause", "")) != "", "loss_cause non-empty on blue loss")

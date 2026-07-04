@@ -8,6 +8,7 @@ const PAWN := preload("res://data/units/pawn.tres")
 const WARRIOR := preload("res://data/units/warrior.tres")
 const ARCHER := preload("res://data/units/archer.tres")
 const Mechanics = preload("res://scripts/battle/mechanics.gd")
+const BattleStats = preload("res://scripts/battle/battle_stats.gd")
 const TEAM_BLUE := 0
 const TEAM_RED := 1
 const BATTLE_RECT := Rect2(Vector2(42, 92), Vector2(1196, 548))
@@ -39,6 +40,7 @@ var blue_loadout: Array = []
 var red_loadout: Array = []
 var battle_message := "战斗开始"
 var battle_report := {}
+var stats := BattleStats.new()
 var _spawn_counter := 0
 var blue_kills := 0
 var red_kills := 0
@@ -486,6 +488,7 @@ func allies_for(actor: Node) -> Array:
 func _spawn_bases() -> void:
 	blue_base = CoreBaseScene.instantiate()
 	blue_base.setup(TEAM_BLUE, 360, preload("res://art/tiny_swords/buildings/blue/castle.png"))
+	blue_base.battle_scene = self
 	blue_base.global_position = Vector2(112, 384)
 	blue_base.destroyed.connect(_on_base_destroyed)
 	add_child(blue_base)
@@ -494,6 +497,7 @@ func _spawn_bases() -> void:
 
 	red_base = CoreBaseScene.instantiate()
 	red_base.setup(TEAM_RED, 360, preload("res://art/tiny_swords/buildings/red/castle.png"))
+	red_base.battle_scene = self
 	red_base.global_position = Vector2(1168, 384)
 	red_base.destroyed.connect(_on_base_destroyed)
 	add_child(red_base)
@@ -578,7 +582,17 @@ func _on_unit_died(actor: Node) -> void:
 			red_kills += 1
 		else:
 			blue_kills += 1
+		if "role" in actor:
+			var role := str(actor.get("role"))
+			if role in ["archer", "monk", "marksman"]:
+				stats.mark_backline_died(int(actor.get("team")))
 	_update_debug_label()
+
+func _record_damage(team: int, amount: int) -> void:
+	stats.record_damage(team, amount)
+
+func _record_heal(team: int, amount: int) -> void:
+	stats.record_heal(team, amount)
 
 func _on_base_destroyed(losing_team: int) -> void:
 	if battle_over:
@@ -703,6 +717,13 @@ func _make_battle_report(blue_won: bool, message: String) -> Dictionary:
 		"blue_survivors": blue_survivors,
 		"blue_buildings": blue_building_count,
 		"time_bonus": time_bonus,
+		"blue_damage": stats.damage_dealt_by(TEAM_BLUE),
+		"red_damage": stats.damage_dealt_by(TEAM_RED),
+		"blue_heal": int(stats.healing_done[TEAM_BLUE]),
+		"red_heal": int(stats.healing_done[TEAM_RED]),
+		"blue_backline_died": bool(stats.backline_died[TEAM_BLUE]),
+		"red_backline_died": bool(stats.backline_died[TEAM_RED]),
+		"loss_cause": stats.detect_loss_cause({"message": message}, TEAM_BLUE) if not blue_won else "",
 	}
 
 func _update_debug_label() -> void:
