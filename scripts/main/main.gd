@@ -1,6 +1,7 @@
 ﻿extends Node2D
 
 const BattleScene := preload("res://scenes/battle/battle_scene.tscn")
+const Economy = preload("res://scripts/run/economy.gd")
 
 const STASH_CAPACITY := 10
 const BASE_POP := 6
@@ -63,6 +64,7 @@ var rng := RandomNumberGenerator.new()
 var gold := STARTING_GOLD
 var lives := STARTING_LIVES
 var wins := 0
+var win_streak := 0
 var round_index := 1
 var total_score := 0
 var last_battle_score := 0
@@ -994,11 +996,13 @@ func _on_battle_result(player_won: bool, _message: String, report := {}) -> void
 	var income := 0
 	if player_won:
 		wins += 1
+		win_streak += 1
 		income = _income_for_round(true)
 		gold += income
 		bottom_msg = "胜利，本场 %d 分，获得 %d 金币。继续强化阵容迎战 %s。" % [last_battle_score, income, _enemy_wave_name()]
 	else:
 		lives -= 1
+		win_streak = 0
 		income = _income_for_round(false)
 		gold += income
 		bottom_msg = "失败，本场 %d 分，保底获得 %d 金币。%s" % [last_battle_score, income, _battle_advice_after_loss()]
@@ -1081,6 +1085,7 @@ func _reset_run() -> void:
 	gold = STARTING_GOLD
 	lives = STARTING_LIVES
 	wins = 0
+	win_streak = 0
 	round_index = 1
 	total_score = 0
 	last_battle_score = 0
@@ -1095,11 +1100,7 @@ func _reset_run() -> void:
 	_seed_starting_state()
 
 func _income_for_round(player_won: bool) -> int:
-	var income: int = 5 + mini(round_index, 5)
-	income += wins
-	if player_won:
-		income += 3
-	return income
+	return Economy.income_for_round(round_index, wins, win_streak, player_won)
 
 func _fallback_battle_score(player_won: bool) -> int:
 	return 650 if player_won else 180
