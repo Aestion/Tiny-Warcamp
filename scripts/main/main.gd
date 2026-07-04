@@ -3,6 +3,7 @@
 const BattleScene := preload("res://scenes/battle/battle_scene.tscn")
 const Economy = preload("res://scripts/run/economy.gd")
 const CardHelpers = preload("res://scripts/ui/card_helpers.gd")
+const ShopPanelUI = preload("res://scripts/ui/shop_panel_ui.gd")
 
 const STASH_CAPACITY := 10
 const BASE_POP := 6
@@ -52,6 +53,7 @@ const DEPLOY_NAV_CLEARANCE := 5.0
 @onready var field_zone: Control = $PrepUI/FieldZone
 
 var rng := RandomNumberGenerator.new()
+var _shop_panel_ui
 var gold: int:
 	get: return _run_controller().gold
 	set(value): _run_controller().gold = value
@@ -129,7 +131,9 @@ func _ready() -> void:
 	_initialize_account_services()
 	_apply_ui_style()
 	_build_flow_overlay()
-	reroll_button.pressed.connect(_reroll_shop)
+	_shop_panel_ui = ShopPanelUI.new(shop_box, reroll_button, _run_controller())
+	_shop_panel_ui.setup()
+	_shop_panel_ui.status_message.connect(_on_shop_status)
 	auto_button.pressed.connect(_auto_deploy)
 	combine_button.pressed.connect(_combine_selected)
 	sell_button.pressed.connect(_sell_selected)
@@ -527,38 +531,6 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 	if selected.size() == 1 or _field_preview_pos.x >= 0.0:
 		queue_redraw()
-
-func _reroll_shop() -> void:
-	var rc = _run_controller()
-	var result = rc.do_reroll()
-	if result == rc.REROLL_OK:
-		bottom_msg = "商店已刷新。"
-	elif result == rc.REROLL_NOT_PLAYING:
-		bottom_msg = "请先开始新的一局。"
-	else:
-		bottom_msg = "金币不足，无法刷新。"
-	_redraw_all()
-
-func _buy_shop_slot(index: int) -> void:
-	var rc = _run_controller()
-	var result = rc.do_buy_shop_slot(index)
-	if result == rc.BUY_OK:
-		var bought_id := str(rc.stash[rc.stash.size() - 1]["id"])
-		if GameDB.type_for(bought_id) == GameDB.TYPE_MATERIAL:
-			bottom_msg = "买入 %s。素材需要和对应单位或建筑合成。" % CardHelpers.cn(bought_id)
-		else:
-			bottom_msg = "买入 %s。选中后放到营地空位即可上场。" % CardHelpers.cn(bought_id)
-	elif result == rc.BUY_NOT_PLAYING:
-		bottom_msg = "请先开始新的一局。"
-	elif result == rc.BUY_BENCH_FULL:
-		bottom_msg = "暂存区已满，先卖出、合成或上场条目腾位置。"
-	else:
-		bottom_msg = "金币不足。"
-	_redraw_all()
-
-func _toggle_shop_lock(index: int) -> void:
-	_run_controller().toggle_shop_lock(index)
-	_redraw_all()
 
 func _toggle_stash_selection(index: int) -> void:
 	if selected.has(index):
@@ -995,9 +967,12 @@ func _entries_summary(entries: Array) -> String:
 		text += str(parts[i])
 	return text
 
+func _on_shop_status(msg: String) -> void:
+	bottom_msg = msg
+	_redraw_bottom()
+
 func _redraw_all() -> void:
 	_redraw_status()
-	_redraw_shop()
 	_redraw_stash()
 	_redraw_bottom()
 	start_button.disabled = run_state == RUN_PLAYING and _run_controller().deployed_entries().is_empty()
@@ -1066,15 +1041,6 @@ func _has_ready_combo() -> bool:
 			if GameDB.find_recipe(stash[i]["id"], stash[j]["id"]) != "":
 				return true
 	return false
-
-func _redraw_shop() -> void:
-	for child in shop_box.get_children():
-		child.queue_free()
-	for i in shop.size():
-		var id := str(shop[i]["id"])
-		var note := _shop_recipe_note(id)
-		var box := _make_shop_card(id, i, bool(shop[i].get("locked", false)), note, note.begins_with("可合成") or note.begins_with("买入可合成"))
-		shop_box.add_child(box)
 
 func _redraw_stash() -> void:
 	for child in stash_box.get_children():
@@ -1150,119 +1116,24 @@ func _make_item_card(id: String, in_stash: bool, locked := false, is_selected :=
 		card.set_drag_forwarding(_card_get_drag_data.bind(card_index), _card_can_drop.bind(card_index), _card_drop.bind(card_index))
 	return card
 
-func _make_shop_card(id: String, index: int, locked := false, recipe_note := "", can_combine := false) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(280, 118)
-	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", CardHelpers.card_style(id, false, can_combine, false))
-
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 6)
-	card.add_child(root)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	root.add_child(row)
-
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(44, 44)
-	icon.size = Vector2(44, 44)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = CardHelpers.texture_for_item(id, 0)
-	row.add_child(icon)
-
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 2)
-	row.add_child(info)
-
-	var title := Label.new()
-	title.text = "%s%s" % [CardHelpers.cn(id), "  锁定" if locked else ""]
-	title.add_theme_font_size_override("font_size", 15)
-	title.clip_text = true
-	info.add_child(title)
-
-	var type_label := Label.new()
-	type_label.text = CardHelpers.summary_for_item(id)
-	type_label.add_theme_font_size_override("font_size", 12)
-	type_label.modulate = Color(0.80, 0.86, 0.78)
-	type_label.clip_text = true
-	info.add_child(type_label)
-
-	var note := Label.new()
-	note.text = recipe_note if recipe_note != "" else "费用 %d 金" % GameDB.cost_for(id)
-	note.add_theme_font_size_override("font_size", 12)
-	note.clip_text = true
-	note.modulate = Color(0.55, 1.0, 0.58) if can_combine else UI_GOLD
-	info.add_child(note)
-
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 6)
-	root.add_child(actions)
-
-	var buy := Button.new()
-	buy.text = "购买 %d" % GameDB.cost_for(id)
-	buy.custom_minimum_size = Vector2(0, 28)
-	buy.disabled = gold < GameDB.cost_for(id) or _run_controller().bench_count() >= STASH_CAPACITY
-	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buy.pressed.connect(_buy_shop_slot.bind(index))
-	CardHelpers.style_button(buy, UI_GREEN.darkened(0.10))
-	actions.add_child(buy)
-
-	var lock := Button.new()
-	lock.text = "解锁" if locked else "锁定"
-	lock.custom_minimum_size = Vector2(70, 28)
-	lock.pressed.connect(_toggle_shop_lock.bind(index))
-	CardHelpers.style_button(lock, Color(0.30, 0.34, 0.36))
-	actions.add_child(lock)
-	return card
-
-func _shop_recipe_note(id: String) -> String:
-	if selected.size() == 1:
-		var selected_id := str(stash[selected[0]]["id"])
-		var result := GameDB.find_recipe(selected_id, id)
-		if result != "":
-			return "可合成 → %s" % CardHelpers.cn(result)
-	for recipe in GameDB.recipes_for(id):
-		var partner := _partner_for_recipe(recipe, id)
-		if _has_stash_item(partner):
-			return "买入可合成 → %s" % CardHelpers.cn(str(recipe["result"]))
-	return ""
-
 func _stash_recipe_note(index: int) -> String:
+	var rc = _run_controller()
 	var id := str(stash[index]["id"])
-	if selected.size() == 1 and selected[0] != index:
-		var selected_id := str(stash[selected[0]]["id"])
+	if rc.selected.size() == 1 and rc.selected[0] != index:
+		var selected_id := str(rc.stash[rc.selected[0]]["id"])
 		var result := GameDB.find_recipe(selected_id, id)
 		if result != "":
 			return "可合成 → %s" % CardHelpers.cn(result)
-	if selected.has(index):
-		var recipe := _first_recipe_for(id)
+	if rc.selected.has(index):
+		var recipe = rc.first_recipe_for(id)
 		if recipe.is_empty():
 			return "已选中"
-		return "配对 %s 可合成" % CardHelpers.cn(_partner_for_recipe(recipe, id))
+		return "配对 %s 可合成" % CardHelpers.cn(rc.partner_for_recipe(recipe, id))
 	for recipe in GameDB.recipes_for(id):
-		var partner := _partner_for_recipe(recipe, id)
-		if _has_stash_item(partner, index):
+		var partner = rc.partner_for_recipe(recipe, id)
+		if rc.has_stash_item(partner, index):
 			return "可合成 → %s" % CardHelpers.cn(str(recipe["result"]))
 	return "已上场" if bool(stash[index]["deployed"]) else "待部署"
-func _partner_for_recipe(recipe: Dictionary, id: String) -> String:
-	return str(recipe["b"]) if str(recipe["a"]) == id else str(recipe["a"])
-
-func _first_recipe_for(id: String) -> Dictionary:
-	var recipes := GameDB.recipes_for(id)
-	if recipes.is_empty():
-		return {}
-	return recipes[0]
-
-func _has_stash_item(id: String, except_index := -1) -> bool:
-	for i in stash.size():
-		if i != except_index and str(stash[i]["id"]) == id:
-			return true
-	return false
-
 func _make_drag_preview(id: String) -> Control:
 	var wrap := Control.new()
 	var tex := TextureRect.new()

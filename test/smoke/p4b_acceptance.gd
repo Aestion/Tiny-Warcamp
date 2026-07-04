@@ -80,7 +80,7 @@ func _step_buy() -> void:
 	var old_bench: int = _run_controller().bench_count()
 	var id := str(_main.shop[0]["id"])
 	var cost := GameDB.cost_for(id)
-	_main._buy_shop_slot(0)
+	_main._shop_panel_ui._on_buy(0)
 	_expect(int(_main.gold) == old_gold - cost, "buy: gold deducted")
 	_expect(_run_controller().bench_count() == old_bench + 1, "buy: bench +1")
 	_expect(str(_main.status_label.text).contains("暂存 %d/10" % _run_controller().bench_count()), "buy: status refreshed")
@@ -88,9 +88,9 @@ func _step_buy() -> void:
 
 func _step_reroll_lock() -> void:
 	var locked_id := str(_main.shop[0]["id"])
-	_main._toggle_shop_lock(0)
+	_main._shop_panel_ui._on_lock(0)
 	var old_gold := int(_main.gold)
-	_main._reroll_shop()
+	_main._shop_panel_ui._on_reroll()
 	_expect(int(_main.gold) == old_gold - 2, "reroll: gold -2")
 	_expect(str(_main.shop[0]["id"]) == locked_id and bool(_main.shop[0].get("locked", false)), "lock: locked slot preserved")
 

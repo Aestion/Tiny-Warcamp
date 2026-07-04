@@ -191,6 +191,7 @@ func roll_shop(first_roll := false) -> void:
 		for id in ["pawn", "warrior", "archer", "armor", "barracks"]:
 			shop.append({"id": id, "locked": false})
 		enforce_shop_shape()
+		state_changed.emit()
 		return
 	for entry in old_shop:
 		if bool(entry.get("locked", false)):
@@ -198,6 +199,7 @@ func roll_shop(first_roll := false) -> void:
 	while shop.size() < 5:
 		shop.append({"id": random_shop_id(), "locked": false})
 	enforce_shop_shape()
+	state_changed.emit()
 
 func random_shop_id() -> String:
 	var pool := GameDB.shop_pool()
@@ -229,6 +231,7 @@ func enforce_shop_shape() -> void:
 
 func toggle_shop_lock(index: int) -> void:
 	shop[index]["locked"] = not bool(shop[index].get("locked", false))
+	state_changed.emit()
 
 func do_buy_shop_slot(index: int) -> int:
 	if run_state != RUN_PLAYING:
@@ -245,6 +248,7 @@ func do_buy_shop_slot(index: int) -> int:
 	selected.append(stash.size() - 1)
 	shop[index] = {"id": random_shop_id(), "locked": false}
 	enforce_shop_shape()
+	state_changed.emit()
 	return BUY_OK
 
 func do_reroll() -> int:
@@ -254,4 +258,22 @@ func do_reroll() -> int:
 		return REROLL_NO_GOLD
 	gold -= 2
 	roll_shop()
+	state_changed.emit()
 	return REROLL_OK
+
+# --- 配方助手（shop + stash 卡片共用） ---
+
+func partner_for_recipe(recipe: Dictionary, id: String) -> String:
+	return str(recipe["b"]) if str(recipe["a"]) == id else str(recipe["a"])
+
+func first_recipe_for(id: String) -> Dictionary:
+	var recipes := GameDB.recipes_for(id)
+	if recipes.is_empty():
+		return {}
+	return recipes[0]
+
+func has_stash_item(id: String, except_index := -1) -> bool:
+	for i in stash.size():
+		if i != except_index and str(stash[i]["id"]) == id:
+			return true
+	return false
