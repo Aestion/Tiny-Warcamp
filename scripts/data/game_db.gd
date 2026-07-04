@@ -127,3 +127,13 @@ static func shop_pool() -> Array[String]:
 	for id in ["pawn", "warrior", "archer", "lancer", "monk", "tower", "barracks", "banner", "monastery", "house", "blade", "armor", "arrow", "medicine", "banner_mat", "stone"]:
 		pool.append(id)
 	return pool
+
+# 商店加权：wins<2 时均匀(10)；wins>=2 时 pawn 降价(7)、高级兵/兵营/修道院提价(14)。
+static func shop_weight_for(id: String, wins: int) -> int:
+	if wins < 2:
+		return 10
+	if id == "pawn":
+		return 7
+	if id in ["lancer", "monk", "barracks", "monastery"]:
+		return 14
+	return 10

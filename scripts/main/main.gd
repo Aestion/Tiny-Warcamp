@@ -560,7 +560,15 @@ func _roll_shop(first_roll := false) -> void:
 
 func _random_shop_id() -> String:
 	var pool := GameDB.shop_pool()
-	return pool[rng.randi_range(0, pool.size() - 1)]
+	var total := 0
+	for id in pool:
+		total += GameDB.shop_weight_for(id, wins)
+	var roll := rng.randi_range(1, total)
+	for id in pool:
+		roll -= GameDB.shop_weight_for(id, wins)
+		if roll <= 0:
+			return id
+	return pool[pool.size() - 1]
 
 func _enforce_shop_shape() -> void:
 	var material_count := 0
