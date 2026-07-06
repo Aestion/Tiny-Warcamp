@@ -28,6 +28,7 @@ var _anim_state := "idle"
 var _anim_time := 0.0
 var _anim_frame := 0
 var _state_lock := 0.0
+var _path: Array[Vector2] = []
 
 func setup_unit(actor_team: int, unit_id_or_data, scene: Node) -> void:
 	if unit_id_or_data is String:
@@ -103,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	if retarget_timer <= 0.0 or _target_node() == null:
 		target_id = int(battle_scene.find_target_id_for(self))
 		retarget_timer = 0.42 + float(spawn_id % 4) * 0.04
+		_refresh_path()
 	var target_node = _target_node()
 	if target_node == null:
 		_hold_ground(delta)
@@ -155,7 +157,7 @@ func _process_lancer(delta: float, distance: float, target_node) -> void:
 		_charge_stun_duration = float(ch.get("stun", 0.0))
 		return
 	if distance > attack_range:
-		var direct := global_position.direction_to(target_node.global_position)
+		var direct := global_position.direction_to(_nav_goal(target_node.global_position))
 		var side := 1.0 if spawn_id % 2 == 0 else -1.0
 		var perp := Vector2(-direct.y, direct.x) * side
 		var flank := clampf(distance / 240.0, 0.0, 1.0) * 0.7
@@ -183,6 +185,7 @@ func _process_monk(delta: float) -> void:
 	if retarget_timer <= 0.0 or _target_node() == null:
 		target_id = int(battle_scene.find_heal_target_id(self))
 		retarget_timer = 0.35 + float(spawn_id % 3) * 0.05
+		_refresh_path()
 	var target_node = _target_node()
 	if target_node == null:
 		_hold_ground(delta)
@@ -320,10 +323,27 @@ func add_damage_bonus(amount: int) -> void:
 	damage += amount
 
 func _steered_direction(goal: Vector2, lane_weight: float) -> Vector2:
-	var direct := global_position.direction_to(goal)
+	var direct := global_position.direction_to(_nav_goal(goal))
 	var lane := _lane_direction()
 	var home_pull := _home_pull_direction()
 	return (direct + lane * lane_weight + home_pull * 0.25).normalized()
+
+
+# P1 寻路：返回 A* 路径的下一路径点（到达半径内即推进），无路径/走完则回退到 final_goal（直接转向）。
+func _nav_goal(final_goal: Vector2) -> Vector2:
+	while not _path.is_empty() and global_position.distance_to(_path[0]) <= 8.0:
+		_path.pop_front()
+	if _path.is_empty():
+		return final_goal
+	return _path[0]
+
+
+func _refresh_path() -> void:
+	var t = _target_node()
+	if t != null and battle_scene != null and battle_scene.has_method("find_path"):
+		_path = battle_scene.find_path(global_position, t.global_position)
+	else:
+		_path = []
 
 func _lane_y() -> float:
 	return home_position.y + _lane_offset

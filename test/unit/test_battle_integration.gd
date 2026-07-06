@@ -60,3 +60,30 @@ func test_nav_grid_routes_around_building() -> void:
 	assert_true(plen > straight + 1.0, "path detours around building (plen=%f straight=%f)" % [plen, straight])
 	bs._end_battle("test")
 
+
+func test_unit_paths_around_building_to_reach_target() -> void:
+	# Blue warrior must path around an allied tower (ally obstacle, not a target)
+	# to reach the red warrior. Without pathing it stalls against the tower.
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[
+			{"id": "tower", "pos": Vector2(0.5, 0.5)},
+			{"id": "warrior", "pos": Vector2(0.2, 0.5)},
+		],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	var building = bs.blue_buildings.get_child(0)
+	var tower_x: float = building.global_position.x
+	var blue_warrior = bs.blue_units.get_child(0)
+	for i in 300:
+		await get_tree().physics_frame
+		if not is_instance_valid(blue_warrior):
+			break
+	assert_true(is_instance_valid(blue_warrior), "blue warrior survived")
+	assert_true(
+		blue_warrior.global_position.x > tower_x + 50.0,
+		"warrior advanced past tower (x=%.1f tower_x=%.1f)" % [blue_warrior.global_position.x, tower_x]
+	)
+	bs._end_battle("test")
+
