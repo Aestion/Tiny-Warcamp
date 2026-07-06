@@ -22,7 +22,6 @@ const FLOW_CONTINUE_PREP := "continue_prep"
 const FLOW_SHOW_RUN_END := "show_run_end"
 const FLOW_RESTART_RUN := "restart_run"
 const SAVE_SCHEMA_VERSION := 1
-const BATTLE_VIEW_SIZE := Vector2(1280, 720)
 const BLUE_BATTLE_DEPLOY_RECT := Rect2(Vector2(210, 164), Vector2(350, 380))
 const UI_PANEL_BG := Color(0.07, 0.12, 0.09, 0.96)
 const UI_PANEL_BORDER := Color(0.31, 0.50, 0.37, 0.95)
@@ -30,8 +29,6 @@ const UI_GOLD := Color(0.96, 0.69, 0.24)
 const UI_BLUE := Color(0.24, 0.62, 0.95)
 const UI_GREEN := Color(0.28, 0.72, 0.42)
 const UI_RED := Color(0.92, 0.34, 0.30)
-const DEPLOY_NAV_SAMPLE := 12.0
-const DEPLOY_NAV_CLEARANCE := 5.0
 
 @onready var battle_layer: Node2D = $BattleLayer
 @onready var _deploy_board: DeployBoardUI = $DeployBoard
@@ -610,27 +607,6 @@ func _can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
 func _placement_failure_text(default_text: String) -> String:
 	return _geometry.placement_failure_text(default_text)
 
-func _footprint_bounds(id: String, center: Vector2) -> Rect2:
-	return _geometry.footprint_bounds(id, center)
-
-func _footprint_contains_point(id: String, center: Vector2, point: Vector2) -> bool:
-	return _geometry.footprint_contains_point(id, center, point)
-
-func _footprints_overlap(id_a: String, center_a: Vector2, id_b: String, center_b: Vector2) -> bool:
-	return _geometry.footprints_overlap(id_a, center_a, id_b, center_b)
-
-func _circle_rect_overlap(circle_center: Vector2, radius: float, rect: Rect2) -> bool:
-	return _geometry.circle_rect_overlap(circle_center, radius, rect)
-
-func _deployment_path_is_open(candidate_id := "", candidate_center := Vector2.ZERO, moving_index := -1) -> bool:
-	return _geometry.deployment_path_is_open(candidate_id, candidate_center, moving_index)
-
-func _deployment_obstacle_rects(candidate_id: String, candidate_center: Vector2, moving_index: int) -> Array[Rect2]:
-	return _geometry.deployment_obstacle_rects(candidate_id, candidate_center, moving_index)
-
-func _deploy_nav_cell_walkable(cell: Vector2i, cols: int, rows: int, obstacles: Array[Rect2]) -> bool:
-	return _geometry.deploy_nav_cell_walkable(cell, cols, rows, obstacles)
-
 func _start_battle() -> void:
 	if run_state != RUN_PLAYING:
 		_show_run_end_overlay()
@@ -900,40 +876,8 @@ func _field_drop(at_position: Vector2, data) -> void:
 	selected.clear()
 	_redraw_all()
 
-func _draw_prep_lane(from: Vector2, to: Vector2, width: float) -> void:
-	draw_line(from + Vector2(0, 6), to + Vector2(0, 6), Color(0.04, 0.06, 0.04, 0.18), width + 8.0)
-	draw_line(from, to, Color(0.26, 0.22, 0.16, 0.62), width)
-	draw_line(from, to, Color(0.56, 0.46, 0.29, 0.42), maxf(width - 16.0, 4.0))
-	draw_line(from, to, Color(0.80, 0.70, 0.44, 0.18), 2.0)
-
-func _draw_prep_water_feature(area: Rect2) -> void:
-	draw_rect(area.grow(7.0), Color(0.05, 0.13, 0.13, 0.30))
-	_draw_tiled_texture("res://art/tiny_swords/terrain/tileset/water.png", area, Vector2(96, 48), Color(0.78, 0.96, 1.0, 0.80))
-	draw_rect(area, Color(0.32, 0.70, 0.78, 0.18), false, 2.0)
-
-func _draw_prep_base_pad(center: Vector2) -> void:
-	var pad := Rect2(center - Vector2(80, 58), Vector2(160, 116))
-	draw_rect(pad, Color(0.05, 0.07, 0.05, 0.26))
-	draw_line(pad.position + Vector2(18, 88), pad.end - Vector2(18, 26), Color(0.56, 0.46, 0.28, 0.48), 22.0)
-	draw_rect(pad, Color(0.20, 0.54, 0.78, 0.28), false, 2.0)
-
-func _draw_tiled_texture(path: String, area: Rect2, tile_size: Vector2, modulate := Color.WHITE) -> void:
-	var texture: Texture2D = load(path)
-	if not texture:
-		return
-	var y := area.position.y
-	while y < area.end.y:
-		var x := area.position.x
-		while x < area.end.x:
-			draw_texture_rect(texture, Rect2(Vector2(x, y), tile_size), true, modulate)
-			x += tile_size.x
-		y += tile_size.y
-
 func _field_pos_to_screen(field_pos: Vector2) -> Vector2:
 	return _geometry.field_pos_to_screen(field_pos)
-
-func _battle_rect_to_prep(rect: Rect2) -> Rect2:
-	return DeployGeometry.battle_rect_to_prep(rect)
 
 func _screen_to_field_pos(screen_pos: Vector2) -> Vector2:
 	return _geometry.screen_to_field_pos(screen_pos)
