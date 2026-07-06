@@ -115,6 +115,17 @@ func test_path_distance_unreachable_inf() -> void:
 	assert_eq(g.path_distance(Vector2(6, 6), Vector2(114, 42)), INF)
 
 
+func test_path_distance_blocked_goal_returns_straight() -> void:
+	# goal inside an obstacle (e.g. a building) is reachable by adjacency,
+	# not "sealed" -> fall back to straight-line, not INF.
+	var g := BattleNavGrid.new(Rect2(0, 0, 120, 48), 12.0)
+	g.mark_blocked_rect(Rect2(48, 12, 24, 24), 0)  # cells (4,1)-(5,2)
+	var from := Vector2(6, 6)
+	var to := Vector2(60, 24)  # inside the blocked rect (cell 5,2)
+	var expected := from.distance_to(to)
+	assert_true(abs(g.path_distance(from, to) - expected) < 0.001)
+
+
 func test_mark_blocked_rect_default_padding_one_cell() -> void:
 	var g := BattleNavGrid.new(Rect2(0, 0, 120, 48), 12.0)
 	g.mark_blocked_rect(Rect2(48, 12, 24, 24))  # default padding = 1 cell

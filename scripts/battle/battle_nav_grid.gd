@@ -121,10 +121,15 @@ func is_reachable(from: Vector2, to: Vector2) -> bool:
 	return not find_path(from, to).is_empty()
 
 
-# 寻路距离（世界单位，cell 中心到 cell 中心的路径段之和）。同格=0，无路=INF。
+# 寻路距离（世界单位，cell 中心到 cell 中心的路径段之和）。
+# 同格=0；目标格被障碍占用（如建筑，可达邻接）= 直线距离兜底；真正无路（被封死）= INF。
 func path_distance(from: Vector2, to: Vector2) -> float:
-	if world_to_cell(from) == world_to_cell(to):
+	var start := world_to_cell(from)
+	var goal := world_to_cell(to)
+	if start == goal:
 		return 0.0
+	if is_cell_blocked(goal):
+		return from.distance_to(to)
 	var path := find_path(from, to)
 	if path.is_empty():
 		return INF

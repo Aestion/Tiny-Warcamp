@@ -1,5 +1,6 @@
 extends GutTest
 const BattleScene = preload("res://scenes/battle/battle_scene.tscn")
+const FakeActor = preload("res://test/helpers/fake_actor.gd")
 
 func _loadout() -> Array:
 	return [
@@ -85,5 +86,27 @@ func test_unit_paths_around_building_to_reach_target() -> void:
 		blue_warrior.global_position.x > tower_x + 50.0,
 		"warrior advanced past tower (x=%.1f tower_x=%.1f)" % [blue_warrior.global_position.x, tower_x]
 	)
+	bs._end_battle("test")
+
+
+func test_select_best_prefers_path_closer() -> void:
+	# Tower blocks the straight line to A; B is clear. A is straight-closer,
+	# B is path-closer. _select_best should pick B (path_distance tie-break).
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "tower", "pos": Vector2(0.5, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var ref_pos := Vector2(245.0, 354.0)  # left of the tower
+	var A := FakeActor.new()
+	A.global_position = Vector2(480.0, 354.0)  # straight-closer, behind tower -> path detour
+	A.spawn_id = 1
+	var B := FakeActor.new()
+	B.global_position = Vector2(480.0, 250.0)  # straight-farther, path clear
+	B.spawn_id = 2
+	var chosen = bs._select_best([A, B], ref_pos)
+	assert_eq(chosen, B, "prefers path-closer candidate over straight-closer")
 	bs._end_battle("test")
 

@@ -180,7 +180,7 @@ func _select_best(candidates: Array, ref_pos: Vector2):
 	for c in candidates:
 		if not _is_alive(c):
 			continue
-		var d: float = ref_pos.distance_to(c.global_position)
+		var d: float = path_distance(ref_pos, Vector2(c.global_position))
 		var hp_val: int = int(c.get("hp"))
 		var sid: int = int(c.get("spawn_id"))
 		var better := false
