@@ -1,19 +1,22 @@
 class_name DeployBoardUI
 extends Node2D
 
-# Prep 战场绘制委托（从 main.gd._draw 抽出，P4d-4 draw-delegate）。
-# _rc: RunController（stash/selected）；_geometry: DeployGeometry（坐标/几何）；
-# _main: main.gd（active_battle 门控 + 拖拽预览态 _field_preview_pos/_field_preview_valid/_drag_id + deploy_rect）。
-# main.gd 持 _deploy_board，状态变更/拖拽时调 _deploy_board.queue_redraw() 触发重绘。
-# 拖拽落点（_field_can_drop/_field_drop）仍留在 main.gd（acceptance 直连），本类只负责渲染。
+# Prep 战场绘制 + 落地交互委托（从 main.gd 抽出，P4d-4）。
+# _rc: RunController（stash/selected/notify_state_changed）；_geometry: DeployGeometry（坐标/几何）；
+# _main: main.gd（active_battle/prep_ui 门控 + bottom_msg + deploy_rect + field_zone + auto_button
+#   + _drag_id（与 StashPanelUI 共享）+ _stash_panel_ui（拖拽预览图标））。
+# 本类负责：prep 战场 _draw 渲染 + field 拖拽/点击/自动布阵交互。状态变更经 _rc.notify_state_changed()
+# 触发 main._redraw_all（按钮态 + bottom_msg 显示 + 本板 queue_redraw）。
 
 const CardHelpers = preload("res://scripts/ui/card_helpers.gd")
 const DeployGeometry = preload("res://scripts/ui/deploy_geometry.gd")
 const TERRAIN_MAP_PATH := "res://art/tiny_swords/maps/battle_terrain_layout_A_bg.png"
 
-var _rc
+var _rc: RunController
 var _geometry: DeployGeometry
 var _main
+var _field_preview_pos := Vector2(-1.0, -1.0)
+var _field_preview_valid := false
 var _terrain_texture_cache: Texture2D
 
 
@@ -23,10 +26,33 @@ func configure(rc, geometry, main) -> void:
 	_main = main
 
 
+func setup() -> void:
+	_main.field_zone.set_drag_forwarding(_field_get_drag_data, _field_can_drop, _field_drop)
+	_main.auto_button.pressed.connect(_auto_deploy)
+
+
 func _draw() -> void:
 	if _main.active_battle:
 		return
 	_draw_prep_battlefield()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _main.prep_ui.visible or _main.active_battle:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _geometry.is_in_deploy_area(event.position):
+			_on_deploy_field_pressed(_geometry.screen_to_field_pos(event.position), event.position)
+
+
+func _process(_delta: float) -> void:
+	if _main.active_battle != null or not _main.prep_ui.visible:
+		return
+	if not get_viewport().gui_is_dragging() and _field_preview_pos.x >= 0.0:
+		_field_preview_pos = Vector2(-1.0, -1.0)
+		queue_redraw()
+	if _rc.selected.size() == 1 or _field_preview_pos.x >= 0.0:
+		queue_redraw()
 
 
 func _draw_prep_battlefield() -> void:
@@ -51,10 +77,10 @@ func _draw_prep_battlefield() -> void:
 
 
 func _draw_drag_field_preview() -> void:
-	if _main._field_preview_pos.x < 0.0:
+	if _field_preview_pos.x < 0.0:
 		return
-	var center := _geometry.field_pos_to_screen(_main._field_preview_pos)
-	var color := Color(0.35, 1.0, 0.45, 0.30) if _main._field_preview_valid else Color(1.0, 0.30, 0.24, 0.28)
+	var center := _geometry.field_pos_to_screen(_field_preview_pos)
+	var color := Color(0.35, 1.0, 0.45, 0.30) if _field_preview_valid else Color(1.0, 0.30, 0.24, 0.28)
 	_draw_footprint(_main._drag_id, center, color, Color(color.r, color.g, color.b, 0.88), 3.0)
 
 
@@ -157,3 +183,125 @@ func _terrain_texture() -> Texture2D:
 		return _terrain_texture_cache
 	push_warning("Failed to load terrain map PNG: %s" % TERRAIN_MAP_PATH)
 	return null
+
+
+func _field_get_drag_data(at_position: Vector2):
+	if _rc.run_state != _rc.RUN_PLAYING:
+		return null
+	var screen: Vector2 = _main.field_zone.global_position + at_position
+	var idx := _geometry.item_at_point(screen)
+	if idx < 0:
+		return null
+	_main._drag_id = str(_rc.stash[idx]["id"])
+	_main.field_zone.set_drag_preview(_main._stash_panel_ui._make_drag_preview(_main._drag_id))
+	return {"source": "field", "index": idx, "id": _main._drag_id}
+
+
+func _field_can_drop(at_position: Vector2, data) -> bool:
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	var id := str(data.get("id", ""))
+	if id == "" or GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
+		_field_preview_pos = Vector2(-1.0, -1.0)
+		return false
+	var fp := _geometry.screen_to_field_pos(_main.field_zone.global_position + at_position)
+	var moving_index := -1
+	if str(data.get("source")) == "field":
+		moving_index = int(data["index"])
+	var ok := _geometry.can_place_item(id, fp, moving_index)
+	if str(data.get("source")) == "stash" and GameDB.type_for(id) == GameDB.TYPE_UNIT and _rc.current_pop() + 1 > _rc.pop_limit():
+		ok = false
+	_main._drag_id = id
+	_field_preview_pos = fp
+	_field_preview_valid = ok
+	queue_redraw()
+	return ok
+
+
+func _field_drop(at_position: Vector2, data) -> void:
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var idx := int(data["index"])
+	if idx < 0 or idx >= _rc.stash.size():
+		return
+	var fp := _geometry.screen_to_field_pos(_main.field_zone.global_position + at_position)
+	if not _geometry.can_place_item(str(data.get("id", "")), fp, idx if str(data.get("source")) == "field" else -1):
+		_main.bottom_msg = _geometry.placement_failure_text("那里放不下，空间不足。")
+	elif str(data.get("source")) == "field":
+		_rc.stash[idx]["pos"] = fp
+		_main.bottom_msg = "移动了 %s。" % CardHelpers.cn(str(_rc.stash[idx]["id"]))
+	else:
+		_rc.stash[idx]["deployed"] = true
+		_rc.stash[idx]["pos"] = fp
+		_main.bottom_msg = "部署了 %s。" % CardHelpers.cn(str(_rc.stash[idx]["id"]))
+	_field_preview_pos = Vector2(-1.0, -1.0)
+	_rc.selected.clear()
+	_rc.notify_state_changed()
+
+
+func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
+	if _rc.run_state != _rc.RUN_PLAYING:
+		_main.bottom_msg = "请先开始新的一局。"
+		_rc.notify_state_changed()
+		return
+	var occupied := _geometry.item_at_point(screen_pos)
+	if occupied >= 0 and (_rc.selected.is_empty() or _rc.selected.has(occupied)):
+		if _rc.bench_count() >= _rc.STASH_CAPACITY:
+			_main.bottom_msg = "暂存区已满，先卖出、合成或上场条目后才能撤下。"
+			_rc.notify_state_changed()
+			return
+		_rc.stash[occupied]["deployed"] = false
+		_rc.stash[occupied]["pos"] = Vector2(-1.0, -1.0)
+		_main.bottom_msg = "撤下 %s。" % CardHelpers.cn(str(_rc.stash[occupied]["id"]))
+		_rc.notify_state_changed()
+		return
+	if occupied >= 0 and not _rc.selected.is_empty():
+		_main.bottom_msg = "那个位置被占用了，请点空地。"
+		_rc.notify_state_changed()
+		return
+	if _rc.selected.size() != 1:
+		_main.bottom_msg = "先在阵容里选中一个条目，再点营地空地放置。"
+		_rc.notify_state_changed()
+		return
+	var index := _rc.selected[0]
+	var id := str(_rc.stash[index]["id"])
+	if GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
+		_main.bottom_msg = "素材不能上场，只能用于合成或卖出。"
+		_rc.notify_state_changed()
+		return
+	if GameDB.type_for(id) == GameDB.TYPE_UNIT and _rc.current_pop() + 1 > _rc.pop_limit():
+		_main.bottom_msg = "人口已达上限，建造民居可提升上限。"
+		_rc.notify_state_changed()
+		return
+	if not _geometry.can_place_item(id, field_pos, index):
+		_main.bottom_msg = _geometry.placement_failure_text("%s 放不下，空间不足。" % CardHelpers.cn(id))
+		_rc.notify_state_changed()
+		return
+	_rc.stash[index]["deployed"] = true
+	_rc.stash[index]["pos"] = field_pos
+	_rc.selected.clear()
+	_main.bottom_msg = "已部署 %s。" % CardHelpers.cn(id)
+	_rc.notify_state_changed()
+
+
+func _auto_deploy() -> void:
+	if _rc.run_state != _rc.RUN_PLAYING:
+		_main.bottom_msg = "请先开始新的一局。"
+		_rc.notify_state_changed()
+		return
+	var placed := 0
+	for i in _rc.stash.size():
+		var id := str(_rc.stash[i]["id"])
+		if bool(_rc.stash[i]["deployed"]) or GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
+			continue
+		if GameDB.type_for(id) == GameDB.TYPE_UNIT and _rc.current_pop() + 1 > _rc.pop_limit():
+			continue
+		var pos := _geometry.find_open_field_pos(id, i)
+		if pos.x < 0.0:
+			continue
+		_rc.stash[i]["deployed"] = true
+		_rc.stash[i]["pos"] = pos
+		placed += 1
+	_rc.selected.clear()
+	_main.bottom_msg = "自动布阵：上场 %d 个条目。" % placed
+	_rc.notify_state_changed()

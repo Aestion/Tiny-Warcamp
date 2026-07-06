@@ -131,9 +131,9 @@ func _step_deploy_withdraw() -> void:
 	var valid_at: Vector2 = _local_deploy_point(Vector2(0.72, 0.42))
 	var invalid_at: Vector2 = _local_deploy_point(Vector2(0.40, 0.36))
 	var data := {"source": "stash", "index": deploy_index, "id": "warrior"}
-	_expect(_main._field_can_drop(valid_at, data) and bool(_main._field_preview_valid), "deploy_drag: valid drop highlight")
-	_expect(not _main._field_can_drop(invalid_at, data) and not bool(_main._field_preview_valid), "deploy_drag: invalid drop highlight")
-	_main._field_drop(valid_at, data)
+	_expect(_main._deploy_board._field_can_drop(valid_at, data) and bool(_main._deploy_board._field_preview_valid), "deploy_drag: valid drop highlight")
+	_expect(not _main._deploy_board._field_can_drop(invalid_at, data) and not bool(_main._deploy_board._field_preview_valid), "deploy_drag: invalid drop highlight")
+	_main._deploy_board._field_drop(valid_at, data)
 	_expect(bool(_run_controller().stash[deploy_index]["deployed"]), "deploy_drag: bench card deployed")
 	var old_bench: int = _run_controller().bench_count()
 	_main._stash_panel_ui._withdraw_index(deploy_index)

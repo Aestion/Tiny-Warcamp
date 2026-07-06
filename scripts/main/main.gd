@@ -90,8 +90,6 @@ var bottom_msg := ""
 var run_state: String:
 	get: return _run_controller().run_state
 	set(value): _run_controller().run_state = value
-var _field_preview_pos := Vector2(-1.0, -1.0)
-var _field_preview_valid := false
 var _drag_id := ""
 var _pending_player_entries: Array = []
 var _pending_enemy_entries: Array = []
@@ -130,20 +128,19 @@ func _ready() -> void:
 	deploy_rect = DeployGeometry.battle_rect_to_prep(BLUE_BATTLE_DEPLOY_RECT)
 	_geometry = DeployGeometry.new(deploy_rect, _run_controller())
 	_deploy_board.configure(_run_controller(), _geometry, self)
+	_deploy_board.setup()
 	_initialize_account_services()
 	_apply_ui_style()
 	_build_flow_overlay()
 	_shop_panel_ui = ShopPanelUI.new(shop_box, reroll_button, _run_controller())
 	_shop_panel_ui.setup()
 	_shop_panel_ui.status_message.connect(_on_shop_status)
-	auto_button.pressed.connect(_auto_deploy)
 	_stash_panel_ui = StashPanelUI.new(stash_box, stash_panel, sell_button, _run_controller(), _geometry, self)
 	_stash_panel_ui.setup()
 	_stash_panel_ui.status_message.connect(_on_shop_status)
 	combine_button.pressed.connect(_stash_panel_ui._combine_selected)
 	sell_button.pressed.connect(_stash_panel_ui._sell_selected)
 	start_button.pressed.connect(_start_battle)
-	field_zone.set_drag_forwarding(_field_get_drag_data, _field_can_drop, _field_drop)
 	prep_ui.visible = false
 	if _load_saved_run():
 		_autosave_enabled = true
@@ -513,100 +510,6 @@ func _begin_run_from_overlay() -> void:
 	_hide_flow()
 	_redraw_all()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not prep_ui.visible or active_battle:
-		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _is_in_deploy_area(event.position):
-			_on_deploy_field_pressed(_screen_to_field_pos(event.position), event.position)
-
-func _process(_delta: float) -> void:
-	if active_battle != null or not prep_ui.visible:
-		return
-	if not get_viewport().gui_is_dragging() and _field_preview_pos.x >= 0.0:
-		_field_preview_pos = Vector2(-1.0, -1.0)
-		_deploy_board.queue_redraw()
-	if selected.size() == 1 or _field_preview_pos.x >= 0.0:
-		_deploy_board.queue_redraw()
-
-func _auto_deploy() -> void:
-	if run_state != RUN_PLAYING:
-		bottom_msg = "请先开始新的一局。"
-		_redraw_all()
-		return
-	var placed := 0
-	for i in stash.size():
-		var id := str(stash[i]["id"])
-		if bool(stash[i]["deployed"]) or GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
-			continue
-		if GameDB.type_for(id) == GameDB.TYPE_UNIT and _run_controller().current_pop() + 1 > _run_controller().pop_limit():
-			continue
-		var pos := _find_open_field_pos(id, i)
-		if pos.x < 0.0:
-			continue
-		stash[i]["deployed"] = true
-		stash[i]["pos"] = pos
-		placed += 1
-	selected.clear()
-	bottom_msg = "自动布阵：上场 %d 个条目。" % placed
-	_redraw_all()
-
-func _find_open_field_pos(id: String, moving_index: int) -> Vector2:
-	return _geometry.find_open_field_pos(id, moving_index)
-
-func _on_deploy_field_pressed(field_pos: Vector2, screen_pos: Vector2) -> void:
-	if run_state != RUN_PLAYING:
-		bottom_msg = "请先开始新的一局。"
-		_redraw_all()
-		return
-	var occupied := _item_at_point(screen_pos)
-	if occupied >= 0 and (selected.is_empty() or selected.has(occupied)):
-		if _run_controller().bench_count() >= STASH_CAPACITY:
-			bottom_msg = "暂存区已满，先卖出、合成或上场条目后才能撤下。"
-			_redraw_all()
-			return
-		stash[occupied]["deployed"] = false
-		stash[occupied]["pos"] = Vector2(-1.0, -1.0)
-		bottom_msg = "撤下 %s。" % CardHelpers.cn(str(stash[occupied]["id"]))
-		_redraw_all()
-		return
-	if occupied >= 0 and not selected.is_empty():
-		bottom_msg = "那个位置被占用了，请点空地。"
-		_redraw_all()
-		return
-	if selected.size() != 1:
-		bottom_msg = "先在阵容里选中一个条目，再点营地空地放置。"
-		_redraw_all()
-		return
-	var index := selected[0]
-	var id := str(stash[index]["id"])
-	if GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
-		bottom_msg = "素材不能上场，只能用于合成或卖出。"
-		_redraw_all()
-		return
-	if GameDB.type_for(id) == GameDB.TYPE_UNIT and _run_controller().current_pop() + 1 > _run_controller().pop_limit():
-		bottom_msg = "人口已达上限，建造民居可提升上限。"
-		_redraw_all()
-		return
-	if not _can_place_item(id, field_pos, index):
-		bottom_msg = _placement_failure_text("%s 放不下，空间不足。" % CardHelpers.cn(id))
-		_redraw_all()
-		return
-	stash[index]["deployed"] = true
-	stash[index]["pos"] = field_pos
-	selected.clear()
-	bottom_msg = "已部署 %s。" % CardHelpers.cn(id)
-	_redraw_all()
-
-func _item_at_point(screen_pos: Vector2) -> int:
-	return _geometry.item_at_point(screen_pos)
-
-func _can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
-	return _geometry.can_place_item(id, field_pos, moving_index)
-
-func _placement_failure_text(default_text: String) -> String:
-	return _geometry.placement_failure_text(default_text)
-
 func _start_battle() -> void:
 	if run_state != RUN_PLAYING:
 		_show_run_end_overlay()
@@ -825,65 +728,8 @@ func _has_ready_combo() -> bool:
 				return true
 	return false
 
-func _field_get_drag_data(at_position: Vector2):
-	if run_state != RUN_PLAYING:
-		return null
-	var screen: Vector2 = field_zone.global_position + at_position
-	var idx := _item_at_point(screen)
-	if idx < 0:
-		return null
-	_drag_id = str(stash[idx]["id"])
-	field_zone.set_drag_preview(_stash_panel_ui._make_drag_preview(_drag_id))
-	return {"source": "field", "index": idx, "id": _drag_id}
-
-func _field_can_drop(at_position: Vector2, data) -> bool:
-	if typeof(data) != TYPE_DICTIONARY:
-		return false
-	var id := str(data.get("id", ""))
-	if id == "" or GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
-		_field_preview_pos = Vector2(-1.0, -1.0)
-		return false
-	var fp := _screen_to_field_pos(field_zone.global_position + at_position)
-	var moving_index := -1
-	if str(data.get("source")) == "field":
-		moving_index = int(data["index"])
-	var ok := _can_place_item(id, fp, moving_index)
-	if str(data.get("source")) == "stash" and GameDB.type_for(id) == GameDB.TYPE_UNIT and _run_controller().current_pop() + 1 > _run_controller().pop_limit():
-		ok = false
-	_drag_id = id
-	_field_preview_pos = fp
-	_field_preview_valid = ok
-	_deploy_board.queue_redraw()
-	return ok
-
-func _field_drop(at_position: Vector2, data) -> void:
-	if typeof(data) != TYPE_DICTIONARY:
-		return
-	var idx := int(data["index"])
-	if idx < 0 or idx >= stash.size():
-		return
-	var fp := _screen_to_field_pos(field_zone.global_position + at_position)
-	if not _can_place_item(str(data.get("id", "")), fp, idx if str(data.get("source")) == "field" else -1):
-		bottom_msg = _placement_failure_text("那里放不下，空间不足。")
-	elif str(data.get("source")) == "field":
-		stash[idx]["pos"] = fp
-		bottom_msg = "移动了 %s。" % CardHelpers.cn(str(stash[idx]["id"]))
-	else:
-		stash[idx]["deployed"] = true
-		stash[idx]["pos"] = fp
-		bottom_msg = "部署了 %s。" % CardHelpers.cn(str(stash[idx]["id"]))
-	_field_preview_pos = Vector2(-1.0, -1.0)
-	selected.clear()
-	_redraw_all()
-
 func _field_pos_to_screen(field_pos: Vector2) -> Vector2:
 	return _geometry.field_pos_to_screen(field_pos)
-
-func _screen_to_field_pos(screen_pos: Vector2) -> Vector2:
-	return _geometry.screen_to_field_pos(screen_pos)
-
-func _is_in_deploy_area(screen_pos: Vector2) -> bool:
-	return _geometry.is_in_deploy_area(screen_pos)
 
 func _battle_advice_after_loss() -> String:
 	var cause := str(_last_report.get("loss_cause", ""))
