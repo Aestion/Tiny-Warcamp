@@ -9,6 +9,7 @@ const WARRIOR := preload("res://data/units/warrior.tres")
 const ARCHER := preload("res://data/units/archer.tres")
 const Mechanics = preload("res://scripts/battle/mechanics.gd")
 const BattleStats = preload("res://scripts/battle/battle_stats.gd")
+const BattleNavGrid = preload("res://scripts/battle/battle_nav_grid.gd")
 const TEAM_BLUE := 0
 const TEAM_RED := 1
 const BATTLE_RECT := Rect2(Vector2(42, 92), Vector2(1196, 548))
@@ -48,6 +49,7 @@ var _terrain_texture_cache: Texture2D
 var _speed_index := 0
 var _speed_button: Button
 var _speed_values := [1.0, 2.0, 3.0]
+var _nav_grid: BattleNavGrid
 
 func _ready() -> void:
 	_apply_ui_style()
@@ -62,6 +64,7 @@ func _ready() -> void:
 	_spawn_bases()
 	_spawn_loadout(TEAM_BLUE, blue_loadout)
 	_spawn_loadout(TEAM_RED, red_loadout)
+	_build_nav_grid()
 	_apply_banner_buffs()
 	battle_timer.timeout.connect(_on_battle_timeout)
 	battle_timer.start()
@@ -307,6 +310,37 @@ func _obstacle_rects() -> Array[Rect2]:
 	if _is_alive(red_base):
 		rects.append(_base_obstacle_rect(red_base))
 	return rects
+
+
+# P1 导航网格：把所有建筑 + 核心基地栅格化为阻塞格（默认 +1 格 padding）。
+# 战中建筑不动，网格静态；临时兵用同一网格。
+func _build_nav_grid() -> void:
+	_nav_grid = BattleNavGrid.new(BATTLE_RECT, 12.0)
+	for building in blue_buildings.get_children() + red_buildings.get_children():
+		if _is_alive(building):
+			_nav_grid.mark_blocked_rect(_building_obstacle_rect(building))
+	if _is_alive(blue_base):
+		_nav_grid.mark_blocked_rect(_base_obstacle_rect(blue_base))
+	if _is_alive(red_base):
+		_nav_grid.mark_blocked_rect(_base_obstacle_rect(red_base))
+
+
+func find_path(from: Vector2, to: Vector2) -> Array[Vector2]:
+	if _nav_grid == null:
+		return []
+	return _nav_grid.find_path(from, to)
+
+
+func path_distance(from: Vector2, to: Vector2) -> float:
+	if _nav_grid == null:
+		return INF
+	return _nav_grid.path_distance(from, to)
+
+
+func is_reachable(from: Vector2, to: Vector2) -> bool:
+	if _nav_grid == null:
+		return false
+	return _nav_grid.is_reachable(from, to)
 
 func _enemy_structures(team: int) -> Array:
 	var structures := []

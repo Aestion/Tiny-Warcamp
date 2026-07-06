@@ -33,3 +33,30 @@ func test_battle_runs_with_all_mechanism_units() -> void:
 	assert_true(report.has("blue_damage") and report.has("red_damage"), "report has damage fields")
 	assert_true(report.has("blue_heal") and report.has("loss_cause"), "report has heal + loss_cause")
 	assert_true(str(report.get("loss_cause", "")) != "", "loss_cause non-empty on blue loss")
+
+
+func test_nav_grid_routes_around_building() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "tower", "pos": Vector2(0.5, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var building = bs.blue_buildings.get_child(0)
+	var bp: Vector2 = building.global_position
+	# straight line from left of building to right passes through it -> must detour
+	var from := Vector2(bp.x - 140.0, bp.y)
+	var to := Vector2(bp.x + 140.0, bp.y)
+	assert_true(bs.is_reachable(from, to), "path exists around building")
+	var path: Array = bs.find_path(from, to)
+	assert_false(path.is_empty(), "find_path returns waypoints")
+	var straight := from.distance_to(to)
+	var plen := 0.0
+	var prev: Vector2 = from
+	for wp in path:
+		plen += prev.distance_to(wp)
+		prev = wp
+	assert_true(plen > straight + 1.0, "path detours around building (plen=%f straight=%f)" % [plen, straight])
+	bs._end_battle("test")
+
