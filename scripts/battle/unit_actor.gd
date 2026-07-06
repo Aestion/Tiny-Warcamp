@@ -29,6 +29,7 @@ var _anim_time := 0.0
 var _anim_frame := 0
 var _state_lock := 0.0
 var _path: Array[Vector2] = []
+var _stuck_timer := 0.0
 
 func setup_unit(actor_team: int, unit_id_or_data, scene: Node) -> void:
 	if unit_id_or_data is String:
@@ -210,10 +211,16 @@ func _move_in_direction(direction: Vector2, delta: float, speed_scale := 1.0) ->
 	var desired_position := global_position + dir * move_speed * factor * delta
 	if battle_scene.has_method("constrain_to_walkable"):
 		desired_position = battle_scene.constrain_to_walkable(global_position, desired_position)
-	if desired_position.distance_squared_to(global_position) <= 0.25 and battle_scene.has_method("find_blocking_target_for"):
+	if desired_position.distance_squared_to(global_position) <= 0.25:
+		_stuck_timer += delta
+	else:
+		_stuck_timer = 0.0
+	# D4: 只在持续卡住 0.3s 后才切攻击封路建筑（避免路径跟随中偶尔被 constrain 拒位移时误触发）
+	if _stuck_timer >= 0.3 and battle_scene.has_method("find_blocking_target_for"):
 		var blocker = battle_scene.find_blocking_target_for(self, global_position + dir * 18.0)
 		if _is_valid_target(blocker):
 			target_id = blocker.get_instance_id()
+			_stuck_timer = 0.0
 	global_position = desired_position
 	_animate_move(direction, delta)
 
@@ -339,6 +346,7 @@ func _nav_goal(final_goal: Vector2) -> Vector2:
 
 
 func _refresh_path() -> void:
+	_stuck_timer = 0.0
 	var t = _target_node()
 	if t != null and battle_scene != null and battle_scene.has_method("find_path"):
 		_path = battle_scene.find_path(global_position, t.global_position)
