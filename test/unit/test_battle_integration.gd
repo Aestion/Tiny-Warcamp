@@ -89,6 +89,36 @@ func test_unit_paths_around_building_to_reach_target() -> void:
 	bs._end_battle("test")
 
 
+func test_battle_is_deterministic() -> void:
+	# Same loadout + same opponent run twice must yield identical results
+	# (design要求: 同阵容同对手同部署 = 同结果). A*, path_distance, and
+	# spawn_id-derived variation are all deterministic.
+	var r1 := await _run_det_battle()
+	var r2 := await _run_det_battle()
+	assert_eq(int(r1.get("blue_kills", -1)), int(r2.get("blue_kills", -1)), "blue_kills deterministic")
+	assert_eq(int(r1.get("red_kills", -1)), int(r2.get("red_kills", -1)), "red_kills deterministic")
+	assert_eq(int(r1.get("blue_base_hp", -1)), int(r2.get("blue_base_hp", -1)), "blue_base_hp deterministic")
+	assert_eq(int(r1.get("red_base_hp", -1)), int(r2.get("red_base_hp", -1)), "red_base_hp deterministic")
+	assert_eq(str(r1.get("message", "")), str(r2.get("message", "")), "result message deterministic")
+
+
+func _run_det_battle() -> Dictionary:
+	var bs := BattleScene.instantiate()
+	bs.configure(_loadout(), [
+		{"id": "warrior", "pos": Vector2(0.36, 0.38)},
+		{"id": "pawn", "pos": Vector2(0.36, 0.64)},
+		{"id": "archer", "pos": Vector2(0.18, 0.38)},
+	])
+	add_child(bs)
+	for i in 360:
+		await get_tree().physics_frame
+	bs._end_battle("determinism")
+	var r: Dictionary = bs.battle_report
+	bs.queue_free()
+	await get_tree().physics_frame
+	return r
+
+
 func test_select_best_prefers_path_closer() -> void:
 	# Tower blocks the straight line to A; B is clear. A is straight-closer,
 	# B is path-closer. _select_best should pick B (path_distance tie-break).
