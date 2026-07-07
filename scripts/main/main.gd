@@ -109,6 +109,10 @@ var _last_placement_error := ""
 var _current_profile := {}
 var _autosave_enabled := false
 var _run_completion_recorded := false
+var _active_slot_id := ""
+var _slot_stats := {}
+var _slot_select_overlay: CanvasLayer
+var _slot_cards: Array = []
 var _flow_overlay: CanvasLayer
 var _flow_dim: ColorRect
 var _flow_panel: PanelContainer
@@ -132,6 +136,7 @@ func _ready() -> void:
 	_initialize_account_services()
 	_apply_ui_style()
 	_build_flow_overlay()
+	_build_slot_select_overlay()
 	_shop_panel_ui = ShopPanelUI.new(shop_box, reroll_button, _run_controller())
 	_shop_panel_ui.setup()
 	_shop_panel_ui.status_message.connect(_on_shop_status)
@@ -142,20 +147,8 @@ func _ready() -> void:
 	sell_button.pressed.connect(_stash_panel_ui._sell_selected)
 	start_button.pressed.connect(_start_battle)
 	prep_ui.visible = false
-	if _load_saved_run():
-		_autosave_enabled = true
-		bottom_msg = "已读取 %s 存档。" % _profile_display_text()
-		_redraw_all()
-		if run_state == RUN_PLAYING:
-			_show_resume_overlay()
-		else:
-			_show_run_end_overlay()
-	else:
-		_run_controller().seed_starting_state()
-		_run_controller().roll_shop(true)
-		bottom_msg = "侦察敌情，调整阵型，然后开战。"
-		_redraw_all()
-		_show_start_overlay()
+	_migrate_legacy_saves()
+	_show_slot_select_overlay()
 
 
 func _initialize_account_services() -> void:
@@ -169,13 +162,73 @@ func _initialize_account_services() -> void:
 		get_node("/root/SnapshotService").initialize()
 
 
-func _load_saved_run() -> bool:
+func _select_slot(slot_id: String) -> void:
+	_active_slot_id = slot_id
+	var data := {}
+	if has_node("/root/SaveService"):
+		data = get_node("/root/SaveService").load_run_slot(slot_id, {})
+	_slot_stats = _extract_slot_stats(data)
+	_hide_slot_select_overlay()
+	var loaded := (not data.is_empty()) and _apply_saved_run(data)
+	if loaded and run_state == RUN_PLAYING:
+		_autosave_enabled = true
+		bottom_msg = "已读取 %s 存档。" % _profile_display_text()
+		_redraw_all()
+		_show_resume_overlay()
+	else:
+		_reset_run()
+		_run_controller().roll_shop(true)
+		_autosave_enabled = true
+		prep_ui.visible = true
+		bottom_msg = "侦察敌情，调整阵型，然后开战。"
+		_redraw_all()
+		_show_start_overlay()
+
+
+# 一次性迁移：slot_1 不存在 + (autosave|progression 存在) → 合并写 slot_1
+func _migrate_legacy_saves() -> void:
 	if not has_node("/root/SaveService"):
-		return false
-	var data: Dictionary = get_node("/root/SaveService").load_run({})
-	if data.is_empty():
-		return false
-	return _apply_saved_run(data)
+		return
+	var sv = get_node("/root/SaveService")
+	if not sv.load_run_slot("1", {}).is_empty():
+		return
+	var autosave: Dictionary = sv.load_run({})
+	var progression: Dictionary = sv.load_progression({})
+	if autosave.is_empty() and progression.is_empty():
+		return
+	var data: Dictionary = autosave.duplicate(true) if not autosave.is_empty() else {"stash": [], "shop": []}
+	for key in ["runs_played", "runs_won", "runs_lost", "best_score", "best_wins", "last_score", "last_wins", "last_run_state", "last_completed_at"]:
+		if progression.has(key):
+			data[key] = progression[key]
+	sv.save_run_slot("1", data)
+
+
+func _export_slot_state() -> Dictionary:
+	var data := _export_run_state()
+	data["runs_played"] = int(_slot_stats.get("runs_played", 0))
+	data["runs_won"] = int(_slot_stats.get("runs_won", 0))
+	data["runs_lost"] = int(_slot_stats.get("runs_lost", 0))
+	data["best_score"] = int(_slot_stats.get("best_score", 0))
+	data["best_wins"] = int(_slot_stats.get("best_wins", 0))
+	data["last_score"] = int(_slot_stats.get("last_score", 0))
+	data["last_wins"] = int(_slot_stats.get("last_wins", 0))
+	data["last_run_state"] = str(_slot_stats.get("last_run_state", ""))
+	data["last_completed_at"] = _slot_stats.get("last_completed_at", 0)
+	return data
+
+
+func _extract_slot_stats(data: Dictionary) -> Dictionary:
+	return {
+		"runs_played": int(data.get("runs_played", 0)),
+		"runs_won": int(data.get("runs_won", 0)),
+		"runs_lost": int(data.get("runs_lost", 0)),
+		"best_score": int(data.get("best_score", 0)),
+		"best_wins": int(data.get("best_wins", 0)),
+		"last_score": int(data.get("last_score", 0)),
+		"last_wins": int(data.get("last_wins", 0)),
+		"last_run_state": str(data.get("last_run_state", "")),
+		"last_completed_at": data.get("last_completed_at", 0),
+	}
 
 
 func _apply_saved_run(data: Dictionary) -> bool:
@@ -263,9 +316,9 @@ func _export_run_state() -> Dictionary:
 
 
 func _save_current_run() -> void:
-	if not _autosave_enabled or not has_node("/root/SaveService"):
+	if not _autosave_enabled or not has_node("/root/SaveService") or _active_slot_id == "":
 		return
-	get_node("/root/SaveService").save_run(_export_run_state())
+	get_node("/root/SaveService").save_run_slot(_active_slot_id, _export_slot_state())
 
 
 func _save_lineup_snapshot() -> void:
@@ -281,29 +334,21 @@ func _save_lineup_snapshot() -> void:
 
 
 func _record_run_completion() -> void:
-	if _run_completion_recorded or run_state == RUN_PLAYING or not has_node("/root/SaveService"):
+	if _run_completion_recorded or run_state == RUN_PLAYING:
 		return
-	var progression: Dictionary = get_node("/root/SaveService").load_progression({
-		"schema_version": SAVE_SCHEMA_VERSION,
-		"runs_played": 0,
-		"runs_won": 0,
-		"runs_lost": 0,
-		"best_score": 0,
-		"best_wins": 0,
-	})
-	progression["runs_played"] = int(progression.get("runs_played", 0)) + 1
+	_slot_stats["runs_played"] = int(_slot_stats.get("runs_played", 0)) + 1
 	if run_state == RUN_WON:
-		progression["runs_won"] = int(progression.get("runs_won", 0)) + 1
+		_slot_stats["runs_won"] = int(_slot_stats.get("runs_won", 0)) + 1
 	else:
-		progression["runs_lost"] = int(progression.get("runs_lost", 0)) + 1
-	progression["best_score"] = maxi(int(progression.get("best_score", 0)), total_score)
-	progression["best_wins"] = maxi(int(progression.get("best_wins", 0)), wins)
-	progression["last_score"] = total_score
-	progression["last_wins"] = wins
-	progression["last_run_state"] = run_state
-	progression["last_completed_at"] = Time.get_unix_time_from_system()
-	get_node("/root/SaveService").save_progression(progression)
+		_slot_stats["runs_lost"] = int(_slot_stats.get("runs_lost", 0)) + 1
+	_slot_stats["best_score"] = maxi(int(_slot_stats.get("best_score", 0)), total_score)
+	_slot_stats["best_wins"] = maxi(int(_slot_stats.get("best_wins", 0)), wins)
+	_slot_stats["last_score"] = total_score
+	_slot_stats["last_wins"] = wins
+	_slot_stats["last_run_state"] = run_state
+	_slot_stats["last_completed_at"] = Time.get_unix_time_from_system()
 	_run_completion_recorded = true
+	_save_current_run()
 
 
 func _profile_display_text() -> String:
@@ -371,6 +416,84 @@ func _apply_ui_style() -> void:
 	CardHelpers.style_button(auto_button, Color(0.22, 0.47, 0.38))
 	CardHelpers.style_button(combine_button, Color(0.24, 0.46, 0.68))
 	CardHelpers.style_button(sell_button, Color(0.38, 0.32, 0.28))
+
+func _build_slot_select_overlay() -> void:
+	_slot_select_overlay = CanvasLayer.new()
+	_slot_select_overlay.layer = 30
+	add_child(_slot_select_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.04, 0.035, 0.88)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_slot_select_overlay.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560, 460)
+	panel.position = Vector2(360, 130)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.12, 0.09, 0.98)
+	style.border_width_left = 3
+	style.border_width_top = 3
+	style.border_width_right = 3
+	style.border_width_bottom = 3
+	style.border_color = UI_GOLD
+	style.corner_radius_top_left = 6
+	style.corner_radius_top_right = 6
+	style.corner_radius_bottom_left = 6
+	style.corner_radius_bottom_right = 6
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 18
+	style.content_margin_bottom = 18
+	panel.add_theme_stylebox_override("panel", style)
+	_slot_select_overlay.add_child(panel)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	panel.add_child(vbox)
+	var title := Label.new()
+	title.text = "选择存档"
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+	_slot_cards = []
+	for i in 3:
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(0, 84)
+		card.text = "槽位 %d" % (i + 1)
+		card.add_theme_font_size_override("font_size", 15)
+		card.pressed.connect(_select_slot.bind(str(i + 1)))
+		CardHelpers.style_button(card, Color(0.22, 0.34, 0.30))
+		vbox.add_child(card)
+		_slot_cards.append(card)
+	_slot_select_overlay.visible = false
+
+
+func _show_slot_select_overlay() -> void:
+	for i in 3:
+		var data := {}
+		if has_node("/root/SaveService"):
+			data = get_node("/root/SaveService").load_run_slot(str(i + 1), {})
+		_slot_cards[i].text = _slot_card_text(i + 1, data)
+	_slot_select_overlay.visible = true
+
+
+func _hide_slot_select_overlay() -> void:
+	_slot_select_overlay.visible = false
+
+
+func _slot_card_text(slot_n: int, data: Dictionary) -> String:
+	if data.is_empty():
+		return "槽位 %d\n（空槽 — 开始新游戏）" % slot_n
+	var runs_played := int(data.get("runs_played", 0))
+	var state := str(data.get("run_state", ""))
+	var status := "对局 %d 次" % runs_played
+	if state == "playing":
+		status += " · 进行中 第%d轮 胜%d 命%d" % [int(data.get("round_index", 1)), int(data.get("wins", 0)), int(data.get("lives", 0))]
+	elif state == "won":
+		status += " · 已通关"
+	elif state == "lost":
+		status += " · 已淘汰"
+	status += " · 最高分 %d" % int(data.get("best_score", 0))
+	return "槽位 %d\n%s" % [slot_n, status]
 
 func _build_flow_overlay() -> void:
 	_flow_overlay = CanvasLayer.new()
@@ -498,7 +621,7 @@ func _show_resume_overlay() -> void:
 	body += "当前进度：第 %d 轮，胜场 %d/%d，生命 %d，金币 %d。\n" % [round_index, wins, TARGET_WINS, lives, gold]
 	body += "累计得分：%d\n" % total_score
 	body += "当前阵容：%s\n\n" % _entries_summary(_run_controller().deployed_entries())
-	body += "继续会从整备阶段恢复；重新开始会覆盖当前 autosave。"
+	body += "继续会从整备阶段恢复；重新开始会覆盖当前槽存档。"
 	_show_flow("继续战役", body, "继续整备", FLOW_CONTINUE_PREP, "重新开始", FLOW_RESTART_RUN)
 
 func _begin_run_from_overlay() -> void:

@@ -24,6 +24,7 @@ func _run() -> void:
 	_reset_test_profile()
 	_mount_test_profile()
 	_main = await _new_main()
+	_main._select_slot("1")
 
 	_step_begin_run()
 	_step_buy()
@@ -182,6 +183,9 @@ func _step_run_end_restart() -> void:
 			"loss_cause": "",
 		})
 	_expect(str(_main.run_state) == "won", "run_end: won after 6 wins")
+	# apply_battle_result bypasses main._on_battle_result, so trigger recording directly
+	_main._record_run_completion()
+	_expect(int(_main._slot_stats.get("runs_played", 0)) == 1, "run_end: slot runs_played incremented to 1")
 	_main._show_run_end_overlay()
 	_expect(bool(_main._flow_overlay.visible) and str(_main._flow_title.text).contains("通关"), "run_end: final overlay")
 	_main._handle_flow_action("restart_run")
@@ -200,7 +204,8 @@ func _step_save_restore() -> void:
 	await process_frame
 	_mount_test_profile()
 	_main = await _new_main()
-	_expect(int(_main.gold) == 9 and int(_main.wins) == 2 and int(_main.round_index) == 3, "save_restore: autosave restored")
+	_main._select_slot("1")
+	_expect(int(_main.gold) == 9 and int(_main.wins) == 2 and int(_main.round_index) == 3, "save_restore: slot restored")
 
 
 func _run_controller():
