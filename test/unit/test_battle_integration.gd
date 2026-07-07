@@ -1,6 +1,7 @@
 extends GutTest
 const BattleScene = preload("res://scenes/battle/battle_scene.tscn")
 const FakeActor = preload("res://test/helpers/fake_actor.gd")
+const Mechanics = preload("res://scripts/battle/mechanics.gd")
 
 func _loadout() -> Array:
 	return [
@@ -86,6 +87,94 @@ func test_unit_paths_around_building_to_reach_target() -> void:
 		blue_warrior.global_position.x > tower_x + 50.0,
 		"warrior advanced past tower (x=%.1f tower_x=%.1f)" % [blue_warrior.global_position.x, tower_x]
 	)
+	bs._end_battle("test")
+
+
+func test_slow_reduces_movement() -> void:
+	# A slowed blue warrior advances less toward the red warrior than a normal one.
+	var d_normal := await _measure_advance(false)
+	var d_slowed := await _measure_advance(true)
+	assert_true(
+		d_slowed < d_normal * 0.8,
+		"slowed unit advances less (slowed=%.1f normal=%.1f)" % [d_slowed, d_normal]
+	)
+
+
+func _measure_advance(slow: bool) -> float:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "warrior", "pos": Vector2(0.2, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child(bs)
+	await get_tree().physics_frame
+	var w = bs.blue_units.get_child(0)
+	var start_x: float = w.global_position.x
+	if slow:
+		Mechanics.apply_slow(w, 5.0, 0.4)  # 5s slow, 40% speed -- covers the 1s window
+	for i in 60:
+		await get_tree().physics_frame
+	var advance: float = w.global_position.x - start_x
+	bs.queue_free()
+	await get_tree().physics_frame
+	return advance
+
+
+func test_arrow_tower_slows_target() -> void:
+	# arrow_tower shoots the red warrior as it advances into range; the hit applies slow.
+	# Red x is mirrored, so (0.99, 0.5) spawns near the blue side (close to the tower).
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "arrow_tower", "pos": Vector2(0.5, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.99, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	var red_warrior = bs.red_units.get_child(0)
+	for i in 150:
+		await get_tree().physics_frame
+		if not is_instance_valid(red_warrior):
+			break
+		if red_warrior.slow_factor() < 1.0:
+			break
+	assert_true(is_instance_valid(red_warrior), "red warrior alive")
+	assert_true(red_warrior.slow_factor() < 1.0, "red warrior slowed by arrow_tower (factor=%.2f)" % red_warrior.slow_factor())
+	bs._end_battle("test")
+
+
+func test_elite_barracks_grants_spawn_shield() -> void:
+	# elite_barracks spawned warrior gets a shield; regular barracks does not.
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "elite_barracks", "pos": Vector2(0.5, 0.5)}],
+		[{"id": "house", "pos": Vector2(0.5, 0.5)}]  # passive enemy (no damage)
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var barracks = bs.blue_buildings.get_child(0)
+	barracks.spawn_timer = 0.3  # spawn quickly instead of waiting 10s
+	for i in 30:
+		await get_tree().physics_frame
+	var temp_units: Array = bs.blue_units.get_children().filter(func(u): return bool(u.get("is_temporary")))
+	assert_false(temp_units.is_empty(), "elite_barracks spawned a temp unit")
+	assert_true(int(temp_units[0].get("shield")) > 0, "spawned unit has shield (shield=%d)" % int(temp_units[0].get("shield")))
+	bs._end_battle("test")
+
+
+func test_regular_barracks_no_spawn_shield() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "barracks", "pos": Vector2(0.5, 0.5)}],
+		[{"id": "house", "pos": Vector2(0.5, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var barracks = bs.blue_buildings.get_child(0)
+	barracks.spawn_timer = 0.3
+	for i in 30:
+		await get_tree().physics_frame
+	var temp_units: Array = bs.blue_units.get_children().filter(func(u): return bool(u.get("is_temporary")))
+	assert_false(temp_units.is_empty(), "barracks spawned a temp unit")
+	assert_eq(int(temp_units[0].get("shield")), 0, "regular barracks spawn has no shield")
 	bs._end_battle("test")
 
 

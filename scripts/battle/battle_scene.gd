@@ -577,8 +577,8 @@ func _spawn_building(team: int, id: String, position: Vector2) -> Node:
 		red_buildings.add_child(building)
 	return building
 
-func spawn_temporary_unit(team: int, id: String, position: Vector2) -> void:
-	_spawn_unit(team, id, position, true)
+func spawn_temporary_unit(team: int, id: String, position: Vector2) -> Node:
+	return _spawn_unit(team, id, position, true)
 
 func heal_ally_near(actor: Node, radius: float, amount: int) -> void:
 	var allies := blue_units.get_children() if actor.team == TEAM_BLUE else red_units.get_children()

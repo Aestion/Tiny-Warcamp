@@ -16,6 +16,8 @@ var mechanics: Dictionary = {}
 var _knockback_vel: Vector2 = Vector2.ZERO
 var _knockback_time: float = 0.0
 var _charged: bool = false
+var _slow_timer := 0.0
+var _slow_factor := 1.0
 var facing: Vector2 = Vector2.RIGHT
 
 func take_damage(amount: int) -> void:
@@ -45,3 +47,6 @@ func apply_stun(duration: float) -> void:
 	if is_dead:
 		return
 	stun_timer = maxf(stun_timer, duration)
+
+func slow_factor() -> float:
+	return _slow_factor

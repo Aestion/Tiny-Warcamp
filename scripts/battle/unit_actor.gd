@@ -208,6 +208,7 @@ func _move_in_direction(direction: Vector2, delta: float, speed_scale := 1.0) ->
 		dir = (dir + battle_scene.obstacle_push(global_position) * 0.8).normalized()
 	if battle_scene.has_method("terrain_move_factor"):
 		factor *= battle_scene.terrain_move_factor(global_position)
+	factor *= slow_factor()
 	var desired_position := global_position + dir * move_speed * factor * delta
 	if battle_scene.has_method("constrain_to_walkable"):
 		desired_position = battle_scene.constrain_to_walkable(global_position, desired_position)

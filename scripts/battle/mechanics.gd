@@ -27,6 +27,14 @@ static func apply_shield(target, amount: int) -> void:
 	target.set("shield", mini(int(target.get("shield")) + amount, cap))
 
 
+# 减速：刷新时长（取 max），取最强因子（min，越小越慢）。_slow_factor 默认 1.0=正常；0=定住。
+static func apply_slow(target, duration: float, factor: float) -> void:
+	if target == null or not is_instance_valid(target) or bool(target.get("is_dead")):
+		return
+	target.set("_slow_timer", maxf(float(target.get("_slow_timer")), duration))
+	target.set("_slow_factor", minf(float(target.get("_slow_factor")), factor))
+
+
 # 低血防御：hp_ratio 严格小于 threshold 时返回 reduction，否则 0。
 static func compute_low_hp_reduction(hp_ratio: float, threshold: float, reduction: float) -> float:
 	return reduction if hp_ratio < threshold else 0.0

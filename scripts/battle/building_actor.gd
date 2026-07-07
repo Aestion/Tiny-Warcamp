@@ -35,6 +35,7 @@ func _physics_process(delta: float) -> void:
 							damage = int(round(float(damage) * battle_scene.terrain_attack_mult(self, t)))
 						t.take_damage(damage)
 						_draw_attack_debug(t.global_position)
+						_apply_slow_to(t)
 			else:
 				var target: Node = battle_scene.find_target_for_building(self, float(data.range))
 				if target:
@@ -44,11 +45,13 @@ func _physics_process(delta: float) -> void:
 						damage = int(round(float(damage) * battle_scene.terrain_attack_mult(self, target)))
 					target.take_damage(damage)
 					_draw_attack_debug(target.global_position)
+					_apply_slow_to(target)
 	if data.has("spawn"):
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
 			spawn_timer = float(data.spawn_time)
-			battle_scene.spawn_temporary_unit(team, str(data.spawn), global_position + Vector2(42 if team == 0 else -42, 0))
+			var spawned = battle_scene.spawn_temporary_unit(team, str(data.spawn), global_position + Vector2(42 if team == 0 else -42, 0))
+			_apply_spawn_shield_to(spawned)
 			_spawn_status_text("+%s" % GameDB.display_name(str(data.spawn)), Color(0.66, 0.92, 1.0))
 	if data.has("heal"):
 		heal_timer = maxf(heal_timer - delta, 0.0)
@@ -59,6 +62,21 @@ func _physics_process(delta: float) -> void:
 			else:
 				battle_scene.heal_ally_near(self, float(data.range), int(data.heal))
 			_spawn_status_text("+heal", Color(0.55, 1.0, 0.62))
+
+func _apply_slow_to(target) -> void:
+	var slow = data.get("mechanics", {}).get("slow", {})
+	if not slow.is_empty():
+		Mechanics.apply_slow(target, float(slow.get("duration", 1.0)), float(slow.get("factor", 0.5)))
+
+
+func _apply_spawn_shield_to(spawned) -> void:
+	var ss = data.get("mechanics", {}).get("spawn_shield", {})
+	if ss.is_empty() or spawned == null or not is_instance_valid(spawned):
+		return
+	var amount := int(int(spawned.get("max_hp")) * float(ss.get("ratio", 0.0)))
+	if amount > 0:
+		Mechanics.apply_shield(spawned, amount)
+
 
 func _draw_attack_debug(target_position: Vector2) -> void:
 	var line := Line2D.new()

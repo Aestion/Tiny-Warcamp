@@ -18,6 +18,8 @@ var _knockback_vel: Vector2 = Vector2.ZERO
 var _knockback_time: float = 0.0
 var _attack_count: int = 0
 var _charged: bool = false
+var _slow_timer := 0.0
+var _slow_factor := 1.0
 var battle_scene: Node = null
 const SHIELD_CAP_RATIO := 0.3
 
@@ -89,8 +91,16 @@ func apply_shield(amount: int) -> void:
 func is_stunned() -> bool:
 	return stun_timer > 0.0
 
+
+func slow_factor() -> float:
+	return _slow_factor
+
 func _tick_status(delta: float) -> void:
 	stun_timer = maxf(stun_timer - delta, 0.0)
+	if _slow_timer > 0.0:
+		_slow_timer = maxf(_slow_timer - delta, 0.0)
+		if _slow_timer <= 0.0:
+			_slow_factor = 1.0
 	if _knockback_time > 0.0:
 		_knockback_time = maxf(_knockback_time - delta, 0.0)
 		var step: Vector2 = _knockback_vel * delta

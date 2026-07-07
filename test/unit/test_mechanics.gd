@@ -179,3 +179,36 @@ func test_arrow_tower_has_multishot_mechanic() -> void:
 func test_great_monastery_has_group_heal_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("great_monastery")["mechanics"]
 	assert_true(m.has("group_heal"))
+
+
+func test_apply_slow_sets_factor() -> void:
+	var a := _make(Vector2.ZERO)
+	Mechanics.apply_slow(a, 1.5, 0.5)
+	assert_eq(a.slow_factor(), 0.5)
+
+
+func test_apply_slow_strongest_factor_wins() -> void:
+	var a := _make(Vector2.ZERO)
+	Mechanics.apply_slow(a, 1.5, 0.5)
+	Mechanics.apply_slow(a, 1.0, 0.3)  # stronger (lower) factor
+	assert_eq(a.slow_factor(), 0.3)
+	Mechanics.apply_slow(a, 1.0, 0.7)  # weaker factor -- must not override
+	assert_eq(a.slow_factor(), 0.3)
+
+
+func test_apply_slow_refreshes_duration() -> void:
+	var a := _make(Vector2.ZERO)
+	Mechanics.apply_slow(a, 1.0, 0.5)
+	Mechanics.apply_slow(a, 2.0, 0.5)
+	assert_eq(a._slow_timer, 2.0)  # max duration wins
+
+
+func test_slow_expires_after_duration() -> void:
+	var a := CombatActor.new()
+	add_child_autoqfree(a)
+	Mechanics.apply_slow(a, 1.5, 0.5)
+	assert_eq(a.slow_factor(), 0.5)
+	a._tick_status(1.0)
+	assert_eq(a.slow_factor(), 0.5)  # still slowed (1.0 < 1.5)
+	a._tick_status(0.6)  # total 1.6 > 1.5 -> expired
+	assert_eq(a.slow_factor(), 1.0)
