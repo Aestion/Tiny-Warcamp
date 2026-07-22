@@ -18,6 +18,8 @@ const ReplaySceneResource = preload("res://scenes/replay/replay_scene.tscn")
 const BattleReportPanelScene = preload("res://scripts/ui/battle_report_panel.gd")
 const LocalTelemetry = preload("res://scripts/telemetry/local_telemetry.gd")
 const MetaHubOverlayScene = preload("res://scripts/ui/meta_hub_overlay.gd")
+const StartMenuOverlayScene = preload("res://scripts/ui/start_menu_overlay.gd")
+const HomeHubOverlayScene = preload("res://scripts/ui/home_hub_overlay.gd")
 
 const RUN_PLAYING := "playing"
 const RUN_WON := "won"
@@ -32,6 +34,8 @@ const FLOW_TUTORIAL_NEXT := "tutorial_next"
 const FLOW_TUTORIAL_COMPLETE := "tutorial_complete"
 const FLOW_TUTORIAL_RETRY := "tutorial_retry"
 const FLOW_TUTORIAL_BACK := "tutorial_back"
+const FLOW_SWITCH_CAMPAIGN := "switch_campaign"
+const FLOW_RETURN_HOME := "return_home"
 const SAVE_SCHEMA_VERSION := 3
 const BLUE_BATTLE_DEPLOY_RECT := Rect2(Vector2(150, 72), Vector2(560, 576))
 const UI_PANEL_BG := Color(0.07, 0.12, 0.09, 0.96)
@@ -40,7 +44,10 @@ const UI_GOLD := Color(0.96, 0.69, 0.24)
 const UI_BLUE := Color(0.24, 0.62, 0.95)
 const UI_GREEN := Color(0.28, 0.72, 0.42)
 const UI_RED := Color(0.92, 0.34, 0.30)
-const SLOT_COUNT := 3
+const SLOT_COUNT := 3 # Legacy UI compatibility; the live frontend uses slot 1 only.
+const DEFAULT_SLOT_ID := "1"
+const CAMPAIGN_RANKED := "ranked"
+const CAMPAIGN_STORY := "story"
 const SLOT_BACKDROP := "res://art/tiny_swords/maps/prep_map_final.png"
 const SLOT_CREST := "res://art/tiny_swords/buildings/blue/castle.png"
 
@@ -190,6 +197,13 @@ var _settings_title: Label
 var _settings_previous_time_scale := 1.0
 var _meta_button: Button
 var _meta_overlay
+var _bottom_actions: HBoxContainer
+var _home_button: Button
+var _start_menu
+var _home_hub
+var _campaign_kind := CAMPAIGN_RANKED
+var _pending_campaign_kind := ""
+var _loaded_active_run := false
 
 func _run_controller():
 	return get_node("/root/RunController")
@@ -213,9 +227,10 @@ func _ready() -> void:
 	_build_supply_choice_overlay()
 	_build_intel_scout_overlay()
 	_build_battle_report_panel()
-	_build_slot_select_overlay()
 	_build_settings_overlay()
 	_build_meta_hub()
+	_build_start_menu()
+	_build_home_hub()
 	_shop_panel_ui = ShopPanelUI.new(shop_box, reroll_button, _run_controller())
 	_shop_panel_ui.setup()
 	_shop_panel_ui.status_message.connect(_on_shop_status)
@@ -230,7 +245,13 @@ func _ready() -> void:
 		get_node("/root/MetaProgression").changed.connect(_on_meta_progression_changed)
 	prep_ui.visible = false
 	_migrate_legacy_saves()
-	_show_slot_select_overlay()
+	# Keep the title screen side-effect free. The persisted campaign is mounted
+	# only after the player chooses Start Game, so systems that open the title
+	# (including the tutorial harness) retain their current runtime state.
+	_active_slot_id = DEFAULT_SLOT_ID
+	if has_node("/root/SaveService"):
+		_slot_stats = _extract_slot_stats(get_node("/root/SaveService").load_run_slot(DEFAULT_SLOT_ID, {}))
+	_show_start_menu()
 
 
 func _initialize_account_services() -> void:
@@ -391,25 +412,23 @@ func _on_meta_progression_changed(_state: Dictionary) -> void:
 	_refresh_doctrine_selector()
 	if _meta_overlay:
 		_meta_overlay.refresh()
+	if is_instance_valid(_home_hub) and _home_hub.visible:
+		_refresh_home_hub()
 
 
-func _select_slot(slot_id: String) -> void:
-	_active_slot_id = slot_id
+func _select_slot(_slot_id: String, enter_run := true) -> void:
+	# The frontend exposes one continuous commander profile. Keep the slot API for
+	# old saves and QA callers, but always mount the canonical slot 1 document.
+	_active_slot_id = DEFAULT_SLOT_ID
 	var data := {}
 	if has_node("/root/SaveService"):
-		data = get_node("/root/SaveService").load_run_slot(slot_id, {})
+		data = get_node("/root/SaveService").load_run_slot(DEFAULT_SLOT_ID, {})
 	_slot_stats = _extract_slot_stats(data)
 	var retired_legacy_run := bool(data.get("retired_legacy_run", false))
 	_hide_slot_select_overlay()
 	var loaded := (not data.is_empty()) and _apply_saved_run(data)
+	_loaded_active_run = loaded and run_state == RUN_PLAYING
 	if loaded and run_state == RUN_PLAYING:
-		_resume_run_timer()
-		LocalTelemetry.record("run_resumed", {
-			"run_id": _run_telemetry_id,
-			"run_mode": _run_controller().run_mode,
-			"theater_id": _run_controller().theater_id,
-			"active_seconds": roundi(_run_active_seconds),
-		})
 		_selected_mode = str(_run_controller().run_mode)
 		_mode_selector.select(_mode_index(_selected_mode))
 		_mode_selector.disabled = true
@@ -423,21 +442,29 @@ func _select_slot(slot_id: String) -> void:
 		_doctrine_selector.disabled = true
 		_autosave_enabled = true
 		bottom_msg = L10n.text("runtime.scripts.main.main.0330.01") % _profile_display_text()
-		_ensure_current_opponent_locked()
-		_redraw_all()
-		_show_resume_overlay()
+		if enter_run:
+			_hide_frontend_overlays()
+			_resume_loaded_campaign()
+			_show_resume_overlay()
+		else:
+			_pause_run_timer()
+			prep_ui.visible = false
 	else:
-		_reset_run()
 		_mode_selector.disabled = false
 		_challenge_menu.disabled = false
 		_doctrine_selector.disabled = false
-		_run_controller().roll_shop(true)
-		_ensure_current_opponent_locked()
 		_autosave_enabled = true
-		prep_ui.visible = true
 		bottom_msg = L10n.text("runtime.scripts.main.main.0342.01") if retired_legacy_run else L10n.text("runtime.scripts.main.main.0342.02")
-		_redraw_all()
-		_show_start_overlay()
+		if enter_run:
+			_reset_run()
+			_hide_frontend_overlays()
+			_run_controller().roll_shop(true)
+			_ensure_current_opponent_locked()
+			prep_ui.visible = true
+			_redraw_all()
+			_show_start_overlay()
+		else:
+			prep_ui.visible = false
 
 
 # 一次性迁移：slot_1 不存在 + (autosave|progression 存在) → 合并写 slot_1
@@ -497,6 +524,9 @@ func _apply_saved_run(data: Dictionary) -> bool:
 	var saved_shop = data.get("shop", [])
 	if typeof(saved_stash) != TYPE_ARRAY or typeof(saved_shop) != TYPE_ARRAY:
 		return false
+	_campaign_kind = str(data.get("campaign_kind", CAMPAIGN_RANKED))
+	if _campaign_kind not in [CAMPAIGN_RANKED, CAMPAIGN_STORY]:
+		_campaign_kind = CAMPAIGN_RANKED
 	gold = int(data.get("gold", _run_controller().starting_gold()))
 	morale = int(data.get("morale", _run_controller().starting_morale()))
 	wins = int(data.get("wins", 0))
@@ -629,6 +659,7 @@ func _export_run_state() -> Dictionary:
 	return {
 		"schema_version": SAVE_SCHEMA_VERSION,
 		"ruleset": str(GameDB.RULES.get("ruleset", "formal-v3.0")),
+		"campaign_kind": _campaign_kind,
 		"gold": gold,
 		"morale": morale,
 		"wins": wins,
@@ -682,6 +713,7 @@ func _save_lineup_snapshot() -> void:
 	if not has_node("/root/SnapshotService"):
 		return
 	var metadata := {
+		"campaign_kind": _campaign_kind,
 		"wins": wins,
 		"morale": morale,
 		"battle_index": battle_index,
@@ -694,6 +726,8 @@ func _save_lineup_snapshot() -> void:
 	}
 	var snapshot_service = get_node("/root/SnapshotService")
 	var latest: Dictionary = snapshot_service.save_latest_lineup(_run_controller().deployed_entries(), metadata)
+	if _campaign_kind == CAMPAIGN_STORY:
+		return
 	if run_state == RUN_PLAYING:
 		var queued: Dictionary = snapshot_service.enqueue_upload_snapshot(_run_controller().deployed_entries(), metadata)
 		if has_node("/root/GhostMatchService"):
@@ -708,6 +742,7 @@ func _record_run_completion() -> void:
 	if _run_completion_recorded or run_state == RUN_PLAYING:
 		return
 	_pause_run_timer()
+	_loaded_active_run = false
 	_slot_stats["runs_played"] = int(_slot_stats.get("runs_played", 0)) + 1
 	if run_state == RUN_WON:
 		_slot_stats["runs_won"] = int(_slot_stats.get("runs_won", 0)) + 1
@@ -723,6 +758,7 @@ func _record_run_completion() -> void:
 	LocalTelemetry.record("run_completed", {
 		"run_id": _run_telemetry_id,
 		"run_mode": _run_controller().run_mode,
+		"campaign_kind": _campaign_kind,
 		"theater_id": _run_controller().theater_id,
 		"pack_id": _run_controller().pack_id,
 		"result": run_state,
@@ -740,6 +776,7 @@ func _record_run_completion() -> void:
 		var unlocked: Array[String] = get_node("/root/MetaProgression").record_run_result({
 			"won": run_state == RUN_WON,
 			"run_mode": _run_controller().run_mode,
+			"campaign_kind": _campaign_kind,
 			"wins": wins,
 			"morale": morale,
 			"score": total_score,
@@ -983,6 +1020,8 @@ func _build_slot_select_overlay() -> void:
 
 
 func _show_slot_select_overlay() -> void:
+	if not is_instance_valid(_slot_select_overlay):
+		return
 	for i in SLOT_COUNT:
 		var data := {}
 		if has_node("/root/SaveService"):
@@ -994,7 +1033,8 @@ func _show_slot_select_overlay() -> void:
 
 
 func _hide_slot_select_overlay() -> void:
-	_slot_select_overlay.visible = false
+	if is_instance_valid(_slot_select_overlay):
+		_slot_select_overlay.visible = false
 
 
 func _slot_card_text(slot_n: int, data: Dictionary) -> String:
@@ -1417,6 +1457,7 @@ func _handle_flow_action(action: String) -> void:
 			_show_run_end_overlay()
 		FLOW_RESTART_RUN:
 			_reset_run()
+			_loaded_active_run = true
 			_run_controller().roll_shop(true)
 			_ensure_current_opponent_locked()
 			_autosave_enabled = true
@@ -1424,6 +1465,13 @@ func _handle_flow_action(action: String) -> void:
 			bottom_msg = L10n.text("runtime.scripts.main.main.1282.01")
 			_hide_flow()
 			_redraw_all()
+		FLOW_SWITCH_CAMPAIGN:
+			var next_campaign := _pending_campaign_kind
+			_hide_flow()
+			_begin_campaign(next_campaign)
+		FLOW_RETURN_HOME:
+			_pending_campaign_kind = ""
+			_show_home_hub()
 		FLOW_TUTORIAL:
 			_show_tutorial_stage(0)
 		FLOW_TUTORIAL_NEXT:
@@ -1678,11 +1726,13 @@ func _show_resume_overlay() -> void:
 
 func _begin_run_from_overlay() -> void:
 	_reset_run(true)
+	_loaded_active_run = true
 	_run_controller().roll_shop(true)
 	_ensure_current_opponent_locked()
 	_autosave_enabled = true
 	prep_ui.visible = true
 	bottom_msg = L10n.text("runtime.scripts.main.main.0342.02")
+	_hide_frontend_overlays()
 	_hide_flow()
 	_redraw_all()
 
@@ -1795,7 +1845,7 @@ func _on_battle_result(player_won: bool, _message: String, report := {}) -> void
 		ReplayService.save_latest(replay_document)
 		if not player_won and LocalTelemetry.enabled:
 			ReplayService.save_playtest_loss(replay_document, _run_telemetry_id, battle_index)
-	if typeof(report) == TYPE_DICTIONARY and has_node("/root/GhostMatchService"):
+	if _campaign_kind == CAMPAIGN_RANKED and typeof(report) == TYPE_DICTIONARY and has_node("/root/GhostMatchService"):
 		get_node("/root/GhostMatchService").submit_battle_result(report)
 	_last_completed_battle = battle_index
 	_run_controller().apply_battle_result(player_won, report)
@@ -1934,7 +1984,7 @@ func _show_run_end_overlay() -> void:
 		body += L10n.text("runtime.scripts.main.main.1616.01")
 	else:
 		body += L10n.text("runtime.scripts.main.main.1618.01")
-	_show_flow(title, body, L10n.text("runtime.scripts.main.main.1619.01"), FLOW_RESTART_RUN)
+	_show_flow(title, body, L10n.text("home.return"), FLOW_RETURN_HOME)
 
 func _score_grade(score: int, cleared: bool) -> String:
 	if not cleared:
@@ -2010,6 +2060,11 @@ func _ensure_current_opponent_locked() -> void:
 		return
 	var bot_snapshot: Dictionary = controller.bot_snapshot_for_current()
 	var fallback: Array = controller.bot_entries_for_wins()
+	if _campaign_kind == CAMPAIGN_STORY:
+		controller.lock_opponent(str(bot_snapshot.get("snapshot_id", "story_bot_%d" % battle_index)), fallback, "bot_fallback")
+		if not bot_snapshot.is_empty():
+			controller.record_bot_selection(bot_snapshot)
+		return
 	var criteria := {
 		"ruleset": str(GameDB.RULES.get("ruleset", "formal-v3.0")),
 		"data_version": int(GameDB.RULES.get("schema_version", 3)),
@@ -2039,13 +2094,16 @@ func _ensure_current_opponent_locked() -> void:
 
 
 func _build_settings_overlay() -> void:
+	_bottom_actions = HBoxContainer.new()
+	_bottom_actions.add_theme_constant_override("separation", 5)
+	$PrepUI/BottomBar/BottomContent.add_child(_bottom_actions)
 	_settings_button = Button.new()
 	_settings_button.text = _localized("menu.settings", L10n.text("menu.settings"))
-	_settings_button.custom_minimum_size = Vector2(0, 28)
+	_settings_button.custom_minimum_size = Vector2(0, 30)
+	_settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_settings_button.focus_mode = Control.FOCUS_ALL
 	_settings_button.tooltip_text = L10n.text("runtime.scripts.main.main.1679.01")
-	$PrepUI/BottomBar/BottomContent.add_child(_settings_button)
-	$PrepUI/BottomBar/BottomContent.move_child(_settings_button, 1)
+	_bottom_actions.add_child(_settings_button)
 	start_button.custom_minimum_size.y = 46
 	hint_label.custom_minimum_size.y = 22
 	TinyUITheme.apply_button(_settings_button, "blue")
@@ -2121,16 +2179,153 @@ func _build_settings_overlay() -> void:
 
 func _build_meta_hub() -> void:
 	_meta_button = Button.new()
-	_meta_button.text = L10n.text("meta.hub.open")
-	_meta_button.custom_minimum_size = Vector2(0, 28)
+	_meta_button.text = L10n.text("home.armory")
+	_meta_button.tooltip_text = L10n.text("meta.hub.open")
+	_meta_button.custom_minimum_size = Vector2(0, 30)
+	_meta_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_meta_button.focus_mode = Control.FOCUS_ALL
 	TinyUITheme.apply_button(_meta_button, "blue")
 	_meta_button.pressed.connect(func(): _meta_overlay.open())
-	$PrepUI/BottomBar/BottomContent.add_child(_meta_button)
-	$PrepUI/BottomBar/BottomContent.move_child(_meta_button, 2)
+	_bottom_actions.add_child(_meta_button)
 	_meta_overlay = MetaHubOverlayScene.new()
 	_meta_overlay.configure(get_node("/root/MetaProgression"))
 	add_child(_meta_overlay)
+
+
+func _build_start_menu() -> void:
+	_start_menu = StartMenuOverlayScene.new()
+	add_child(_start_menu)
+	_start_menu.start_requested.connect(_on_start_game_requested)
+	_start_menu.settings_requested.connect(_show_settings)
+	_start_menu.quit_requested.connect(func(): get_tree().quit())
+
+
+func _build_home_hub() -> void:
+	_home_hub = HomeHubOverlayScene.new()
+	add_child(_home_hub)
+	_home_hub.campaign_requested.connect(_on_home_campaign_requested)
+	_home_hub.settings_requested.connect(_show_settings)
+	_home_hub.armory_requested.connect(func(): _meta_overlay.open())
+	_home_hub.title_requested.connect(_show_start_menu)
+
+	_home_button = Button.new()
+	_home_button.text = L10n.text("home.return")
+	_home_button.custom_minimum_size = Vector2(0, 30)
+	_home_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_button.focus_mode = Control.FOCUS_ALL
+	_home_button.tooltip_text = L10n.text("home.return")
+	TinyUITheme.apply_button(_home_button, "red")
+	_home_button.pressed.connect(_show_home_hub)
+	_bottom_actions.add_child(_home_button)
+
+
+func _on_start_game_requested() -> void:
+	_select_slot(DEFAULT_SLOT_ID, false)
+	_start_menu.close()
+	_show_home_hub()
+
+
+func _show_start_menu() -> void:
+	_pause_run_timer()
+	prep_ui.visible = false
+	_hide_flow()
+	if is_instance_valid(_home_hub):
+		_home_hub.close()
+	if is_instance_valid(_start_menu):
+		_start_menu.open()
+
+
+func _show_home_hub() -> void:
+	_pause_run_timer()
+	if _loaded_active_run:
+		_save_current_run()
+	prep_ui.visible = false
+	_hide_flow()
+	if is_instance_valid(_start_menu):
+		_start_menu.close()
+	_refresh_home_hub()
+
+
+func _refresh_home_hub() -> void:
+	if not is_instance_valid(_home_hub):
+		return
+	var meta_state := {}
+	if has_node("/root/MetaProgression"):
+		meta_state = get_node("/root/MetaProgression").snapshot()
+	_home_hub.open(_current_profile, meta_state, _slot_stats, _loaded_active_run, _campaign_kind)
+
+
+func _on_home_campaign_requested(campaign_kind: String) -> void:
+	if campaign_kind not in [CAMPAIGN_RANKED, CAMPAIGN_STORY]:
+		return
+	if _loaded_active_run and campaign_kind == _campaign_kind:
+		_enter_active_campaign()
+		return
+	if _loaded_active_run:
+		_pending_campaign_kind = campaign_kind
+		_show_flow(
+			L10n.text("home.switch.title"),
+			L10n.text("home.switch.body") % [_campaign_label(_campaign_kind), _campaign_label(campaign_kind)],
+			L10n.text("home.switch.confirm"),
+			FLOW_SWITCH_CAMPAIGN,
+			L10n.text("home.switch.cancel"),
+			FLOW_RETURN_HOME
+		)
+		return
+	_begin_campaign(campaign_kind)
+
+
+func _begin_campaign(campaign_kind: String) -> void:
+	_campaign_kind = campaign_kind
+	_pending_campaign_kind = ""
+	_selected_mode = _run_controller().MODE_STANDARD
+	_reset_run(true)
+	_loaded_active_run = true
+	_mode_selector.select(_mode_index(_selected_mode))
+	_mode_selector.disabled = true
+	_challenge_menu.disabled = true
+	_doctrine_selector.disabled = true
+	_run_controller().roll_shop(true)
+	_ensure_current_opponent_locked()
+	_autosave_enabled = true
+	_hide_frontend_overlays()
+	prep_ui.visible = true
+	bottom_msg = L10n.text("home.entered_story") if campaign_kind == CAMPAIGN_STORY else L10n.text("home.entered_ranked")
+	_save_current_run()
+	_redraw_all()
+
+
+func _enter_active_campaign() -> void:
+	_hide_frontend_overlays()
+	_resume_loaded_campaign()
+	prep_ui.visible = true
+	if _run_controller().has_pending_supply_choice():
+		_supply_choice_overlay.open(_run_controller().pending_supply_win)
+	_redraw_all()
+
+
+func _resume_loaded_campaign() -> void:
+	_resume_run_timer()
+	LocalTelemetry.record("run_resumed", {
+		"run_id": _run_telemetry_id,
+		"run_mode": _run_controller().run_mode,
+		"campaign_kind": _campaign_kind,
+		"theater_id": _run_controller().theater_id,
+		"active_seconds": roundi(_run_active_seconds),
+	})
+	_ensure_current_opponent_locked()
+	_redraw_all()
+
+
+func _hide_frontend_overlays() -> void:
+	if is_instance_valid(_start_menu):
+		_start_menu.close()
+	if is_instance_valid(_home_hub):
+		_home_hub.close()
+
+
+func _campaign_label(campaign_kind: String) -> String:
+	return L10n.text("home.story.label") if campaign_kind == CAMPAIGN_STORY else L10n.text("home.ranked.label")
 
 
 func _add_settings_slider(parent: VBoxContainer, key_text: String, fallback: String, setting_key: String) -> void:
@@ -2223,7 +2418,11 @@ func _hide_settings() -> void:
 	_settings_overlay.visible = false
 	if is_instance_valid(active_battle) and not bool(active_battle.get("battle_over")):
 		Engine.time_scale = maxf(_settings_previous_time_scale, 1.0)
-	if is_instance_valid(_settings_button):
+	if is_instance_valid(_start_menu) and _start_menu.visible:
+		_start_menu.focus_primary()
+	elif is_instance_valid(_home_hub) and _home_hub.visible:
+		_home_hub.focus_primary()
+	elif is_instance_valid(_settings_button):
 		_settings_button.grab_focus()
 
 
@@ -2248,6 +2447,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hide_settings()
 		elif is_instance_valid(_meta_overlay) and _meta_overlay.visible:
 			_meta_overlay.close()
+		elif is_instance_valid(_home_hub) and _home_hub.visible:
+			_show_start_menu()
+		elif is_instance_valid(_start_menu) and _start_menu.visible:
+			_start_menu.focus_primary()
 		else:
 			_show_settings()
 		get_viewport().set_input_as_handled()

@@ -227,6 +227,7 @@ func _record_run_history(run_data: Dictionary) -> void:
 	history.push_front({
 		"completed_at": Time.get_unix_time_from_system(),
 		"run_mode": str(run_data.get("run_mode", "standard")),
+		"campaign_kind": str(run_data.get("campaign_kind", "ranked")),
 		"won": bool(run_data.get("won", false)),
 		"wins": int(run_data.get("wins", 0)),
 		"score": int(run_data.get("score", 0)),
