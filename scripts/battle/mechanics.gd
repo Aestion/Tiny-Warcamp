@@ -5,7 +5,7 @@ const SHIELD_CAP_RATIO := 0.3
 
 # 对 targets 中位于 pos 半径 radius 内、非 exclude、非死亡的单位造成 damage。
 # 调用方负责传入正确的候选目标列表（如 battle_scene._enemy_nodes(team)）。
-static func apply_splash(targets: Array, pos: Vector2, radius: float, damage: int, exclude) -> void:
+static func apply_splash(targets: Array, pos: Vector2, radius: float, damage: int, exclude, source_override = null) -> void:
 	for target in targets:
 		if target == null or not is_instance_valid(target):
 			continue
@@ -16,12 +16,23 @@ static func apply_splash(targets: Array, pos: Vector2, radius: float, damage: in
 		if target.global_position.distance_to(pos) > radius:
 			continue
 		if target.has_method("take_damage"):
-			target.take_damage(damage)
+			var source = source_override if source_override != null else exclude
+			var scene = target.get("battle_scene")
+			if scene != null and is_instance_valid(scene) and scene.has_method("queue_damage"):
+				scene.queue_damage(target, damage, int(source.get("spawn_id")) if source != null else 0)
+			else:
+				target.take_damage(damage)
 
 
 # 加护盾，封顶 max_hp * 0.3，受伤时先于 hp 吸收。
 static func apply_shield(target, amount: int) -> void:
 	if target == null or not is_instance_valid(target) or bool(target.get("is_dead")):
+		return
+	if target.get("can_receive_support") != null and not bool(target.get("can_receive_support")):
+		return
+	var scene = target.get("battle_scene")
+	if scene != null and is_instance_valid(scene) and scene.has_method("queue_shield"):
+		scene.queue_shield(target, amount, 0)
 		return
 	var cap := int(float(target.get("max_hp")) * SHIELD_CAP_RATIO)
 	target.set("shield", mini(int(target.get("shield")) + amount, cap))
@@ -106,7 +117,11 @@ static func heal_allies_in_range(allies: Array, center: Vector2, radius: float, 
 		if a.global_position.distance_to(center) > radius:
 			continue
 		if a.has_method("receive_heal"):
-			a.receive_heal(amount)
+			var scene = a.get("battle_scene")
+			if scene != null and is_instance_valid(scene) and scene.has_method("queue_heal"):
+				scene.queue_heal(a, amount, 0)
+			else:
+				a.receive_heal(amount)
 		healed.append(a)
 	return healed
 
@@ -126,4 +141,3 @@ static func select_multishot_targets(targets: Array, from: Vector2, range: float
 	for i in mini(scored.size(), count):
 		picks.append(scored[i][2])
 	return picks
-

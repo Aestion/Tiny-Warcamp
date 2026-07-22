@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "doctrines": {
+    "balanced": {
+      "name": "@loc:data.doctrines.doctrines.balanced.name",
+      "description": "@loc:data.doctrines.doctrines.balanced.description",
+      "unlock_medals": 0,
+      "tradeoffs": []
+    },
+    "recon_corps": {
+      "name": "@loc:data.doctrines.doctrines.recon_corps.name",
+      "description": "@loc:data.doctrines.doctrines.recon_corps.description",
+      "unlock_medals": 6,
+      "tradeoffs": [
+        "free_scout_lanes=2",
+        "shop_max_materials=1"
+      ]
+    },
+    "levy_corps": {
+      "name": "@loc:data.doctrines.doctrines.levy_corps.name",
+      "description": "@loc:data.doctrines.doctrines.levy_corps.description",
+      "unlock_medals": 6,
+      "tradeoffs": [
+        "guaranteed_unit_slot=1",
+        "shop_lock=false"
+      ]
+    },
+    "engineer_corps": {
+      "name": "@loc:data.doctrines.doctrines.engineer_corps.name",
+      "description": "@loc:data.doctrines.doctrines.engineer_corps.description",
+      "unlock_medals": 8,
+      "tradeoffs": [
+        "building_capacity=6",
+        "base_population=5"
+      ]
+    }
+  }
+}

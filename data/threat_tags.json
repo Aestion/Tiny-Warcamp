@@ -1,0 +1,27 @@
+{
+  "healing": {
+    "name": "@loc:data.threat_tags.healing.name",
+    "counter_tip": "@loc:data.threat_tags.healing.counter_tip",
+    "priority": 100
+  },
+  "flank": {
+    "name": "@loc:data.threat_tags.flank.name",
+    "counter_tip": "@loc:data.threat_tags.flank.counter_tip",
+    "priority": 90
+  },
+  "fortified": {
+    "name": "@loc:data.threat_tags.fortified.name",
+    "counter_tip": "@loc:data.threat_tags.fortified.counter_tip",
+    "priority": 80
+  },
+  "reinforcement": {
+    "name": "@loc:data.threat_tags.reinforcement.name",
+    "counter_tip": "@loc:data.threat_tags.reinforcement.counter_tip",
+    "priority": 70
+  },
+  "ranged": {
+    "name": "@loc:data.threat_tags.ranged.name",
+    "counter_tip": "@loc:data.threat_tags.ranged.counter_tip",
+    "priority": 60
+  }
+}

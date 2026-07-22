@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "ruleset": "formal-v3.0",
+  "versions": {
+    "run_save_schema": 3,
+    "snapshot_schema": 3,
+    "meta_schema": 3
+  },
+  "run": {
+    "target_wins": 8,
+    "starting_morale": 5,
+    "starting_gold": 10,
+    "base_population": 6,
+    "stash_capacity": 10,
+    "max_stash_capacity": 14,
+    "max_battles": 12,
+    "final_stronghold_unlock_wins": 7,
+    "building_capacity": 5,
+    "supply_wins": [3, 6],
+    "default_theater_id": "greenfields",
+    "default_pack_id": "standard"
+  },
+  "campaign": {
+    "frontier_max_wins": 2,
+    "conflict_max_wins": 5,
+    "siege_max_wins": 7
+  },
+  "battle": {
+    "core_hp": 360,
+    "duration_seconds": 75,
+    "fixed_hz": 30,
+    "max_steps": 2250,
+    "combat_tempo": 2.05,
+    "projectile_speed_wu": 12.0,
+    "world_units_to_pixels": 16,
+    "timeout_core_damage_ratio_tolerance": 0.05
+  },
+  "economy": {
+    "income_battles_1_3": 6,
+    "income_battles_4_7": 7,
+    "income_battles_8_plus": 8,
+    "win_bonus": 1,
+    "reroll_cost": 2,
+    "sell_ratio": 0.50,
+    "loss_grants_free_reroll": true
+  },
+  "shop": {
+    "slots": 5,
+    "max_materials": 2,
+    "min_combat_items": 3,
+    "battle_1_3": {
+      "material_chance": 0.25,
+      "rarity": {"common": 0.80, "uncommon": 0.18, "rare": 0.02}
+    },
+    "battle_4_7": {
+      "material_chance": 0.35,
+      "rarity": {"common": 0.65, "uncommon": 0.30, "rare": 0.05}
+    },
+    "battle_8_plus": {
+      "material_chance": 0.40,
+      "rarity": {"common": 0.50, "uncommon": 0.38, "rare": 0.12}
+    }
+  },
+  "content": {
+    "base_unit_count": 5,
+    "base_building_count": 5,
+    "material_count": 6,
+    "recipe_count": 25,
+    "shop_slots": 5
+  }
+}

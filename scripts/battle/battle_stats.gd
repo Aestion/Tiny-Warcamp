@@ -1,5 +1,6 @@
 class_name BattleStats
 extends RefCounted
+const L10n := preload("res://scripts/localization/l10n.gd")
 
 # 每场战斗的聚合统计，按队伍 0(蓝) / 1(红) 分桶。
 var damage_taken := {0: 0, 1: 0}
@@ -24,13 +25,13 @@ func damage_dealt_by(team: int) -> int:
 # 败因检测（仅玩家败时调用）。优先级：斩首 > 后排被切 > 输出不够 > 兜底。
 func detect_loss_cause(report: Dictionary, player_team: int) -> String:
 	var msg := str(report.get("message", ""))
-	if msg.find("核心") >= 0:
-		return "核心基地被斩首，末端防守空虚"
+	if msg.find(L10n.text("runtime.scripts.battle.battle_stats.0027.01")) >= 0:
+		return L10n.text("runtime.scripts.battle.battle_stats.0028.01")
 	if bool(backline_died[player_team]):
-		return "后排被切，弓手/修士过早阵亡"
+		return L10n.text("runtime.scripts.battle.battle_stats.0030.01")
 	var enemy := 1 if player_team == 0 else 0
 	var dealt := damage_dealt_by(player_team)
 	var enemy_dealt := damage_dealt_by(enemy)
 	if enemy_dealt > 0 and dealt < int(float(enemy_dealt) * 0.7):
-		return "输出不够，兵太少或被挡住"
-	return "阵容强度不足，试着合成进阶或调整站位"
+		return L10n.text("runtime.scripts.battle.battle_stats.0035.01")
+	return L10n.text("runtime.scripts.battle.battle_stats.0036.01")

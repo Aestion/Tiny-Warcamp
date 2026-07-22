@@ -53,7 +53,7 @@ func _run() -> void:
 	snapshot_service.save_latest_lineup([
 		{"id": "warrior", "pos": Vector2(0.3, 0.4)},
 		{"id": "not_a_real_item", "pos": Vector2(0.5, 0.5)},
-	], {"wins": 2, "lives": 5, "score": 900, "run_state": "playing"})
+	], {"wins": 2, "morale": 5, "battle_index": 3, "theater_id": "greenfields", "pack_id": "standard", "score": 900, "run_state": "playing"})
 	var snapshot: Dictionary = save.read_json("snapshots/latest_lineup.json", {})
 	var entries: Array = snapshot.get("lineup_entries", [])
 	_expect(entries.size() == 1, "snapshot filters invalid lineup entries")

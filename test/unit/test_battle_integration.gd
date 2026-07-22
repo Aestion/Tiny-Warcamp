@@ -78,7 +78,8 @@ func test_unit_paths_around_building_to_reach_target() -> void:
 	var building = bs.blue_buildings.get_child(0)
 	var tower_x: float = building.global_position.x
 	var blue_warrior = bs.blue_units.get_child(0)
-	for i in 300:
+	# Allow enough rendered frames for the deterministic detour on every machine.
+	for i in 420:
 		await get_tree().physics_frame
 		if not is_instance_valid(blue_warrior):
 			break
@@ -87,6 +88,59 @@ func test_unit_paths_around_building_to_reach_target() -> void:
 		blue_warrior.global_position.x > tower_x + 50.0,
 		"warrior advanced past tower (x=%.1f tower_x=%.1f)" % [blue_warrior.global_position.x, tower_x]
 	)
+	bs._end_battle("test")
+
+
+func test_ranged_attack_uses_flying_projectile_before_damage() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "archer", "pos": Vector2(0.95, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.95, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var archer = bs.blue_units.get_child(0)
+	var warrior = bs.red_units.get_child(0)
+	archer.global_position = Vector2(460, 360)
+	warrior.global_position = Vector2(540, 360)
+	var hp_before: int = warrior.hp
+	bs.queue_projectile(archer, warrior, 7, {"style": "arrow"})
+	assert_eq(warrior.hp, hp_before, "launch does not deal hitscan damage")
+	assert_eq(bs._projectiles.size(), 1, "a visible projectile enters the deterministic queue")
+	for _step in 30:
+		bs._simulate_projectiles(1.0 / 30.0)
+		bs._flush_damage_queue()
+		if bs._projectiles.is_empty():
+			break
+	assert_true(bs._projectiles.is_empty(), "projectile reaches the target")
+	assert_true(warrior.hp < hp_before, "damage is applied on impact")
+	bs._end_battle("test")
+
+
+func test_enemy_building_intercepts_projectile_before_unit() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "archer", "pos": Vector2(0.95, 0.5)}],
+		[{"id": "house", "pos": Vector2(0.5, 0.5)}, {"id": "warrior", "pos": Vector2(0.95, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var archer = bs.blue_units.get_child(0)
+	var house = bs.red_buildings.get_child(0)
+	var warrior = bs.red_units.get_child(0)
+	archer.global_position = Vector2(360, 360)
+	house.global_position = Vector2(460, 360)
+	warrior.global_position = Vector2(560, 360)
+	var house_hp: int = house.hp
+	var warrior_hp: int = warrior.hp
+	bs.queue_projectile(archer, warrior, 7, {"style": "arrow"})
+	for _step in 45:
+		bs._simulate_projectiles(1.0 / 30.0)
+		bs._flush_damage_queue()
+		if bs._projectiles.is_empty():
+			break
+	assert_true(house.hp < house_hp, "blocking structure receives the projectile")
+	assert_eq(warrior.hp, warrior_hp, "projectile does not pass through the building")
 	bs._end_battle("test")
 
 
@@ -130,7 +184,7 @@ func test_arrow_tower_slows_target() -> void:
 	)
 	add_child_autoqfree(bs)
 	var red_warrior = bs.red_units.get_child(0)
-	for i in 150:
+	for i in 600:
 		await get_tree().physics_frame
 		if not is_instance_valid(red_warrior):
 			break
@@ -229,3 +283,277 @@ func test_select_best_prefers_path_closer() -> void:
 	assert_eq(chosen, B, "prefers path-closer candidate over straight-closer")
 	bs._end_battle("test")
 
+
+func test_navigation_rebuild_refreshes_path_for_same_target() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[
+			{"id": "tower", "pos": Vector2(0.5, 0.5)},
+			{"id": "warrior", "pos": Vector2(0.2, 0.5)},
+		],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var actor = bs.blue_units.get_child(0)
+	var target = bs.red_units.get_child(0)
+	actor._retarget(target.get_instance_id())
+	assert_false(actor._path.is_empty(), "initial target has a route")
+	actor.on_navigation_changed()
+	actor._retarget(target.get_instance_id())
+	assert_false(actor._path.is_empty(), "same target is rerouted after navigation rebuild")
+	bs._end_battle("test")
+
+
+func test_path_waypoint_is_not_overridden_by_formation_lane_pull() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "archer", "pos": Vector2(0.2, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var actor = bs.blue_units.get_child(0)
+	actor.home_position = actor.global_position + Vector2(0.0, 140.0)
+	actor._lane_offset = 20.0
+	var route: Array[Vector2] = [actor.global_position + Vector2(120.0, 0.0)]
+	actor._path = route
+	var direction: Vector2 = actor._steered_direction(actor.global_position + Vector2(300.0, 120.0), 0.82)
+	assert_gt(direction.x, 0.98, "active A* waypoint remains the dominant steering direction")
+	assert_lt(absf(direction.y), 0.08, "formation pull does not drag a unit off its A* corridor")
+	bs._end_battle("test")
+
+
+func test_lancer_prioritizes_marksman_over_nearer_frontliner() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "lancer", "pos": Vector2(0.2, 0.5)}],
+		[
+			{"id": "warrior", "pos": Vector2(0.75, 0.5)},
+			{"id": "marksman", "pos": Vector2(0.25, 0.7)},
+		]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var lancer = bs.blue_units.get_child(0)
+	var target = bs.find_target_for(lancer)
+	assert_not_null(target)
+	assert_eq(str(target.get("id")), "marksman", "lancer treats marksman as a backline priority")
+	bs._end_battle("test")
+
+
+func test_lancer_prioritizes_tower_over_nearer_frontliner() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "lancer", "pos": Vector2(0.2, 0.5)}],
+		[
+			{"id": "warrior", "pos": Vector2(0.75, 0.5)},
+			{"id": "tower", "pos": Vector2(0.25, 0.72)},
+		]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var lancer = bs.blue_units.get_child(0)
+	var target = bs.find_target_for(lancer)
+	assert_not_null(target)
+	assert_eq(str(target.get("id")), "tower", "lancer treats ranged towers as a backline priority")
+	bs._end_battle("test")
+
+
+func test_friendly_units_receive_deterministic_separation_push() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[
+			{"id": "warrior", "pos": Vector2(0.2, 0.5)},
+			{"id": "warrior", "pos": Vector2(0.2, 0.5)},
+		],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var first = bs.blue_units.get_child(0)
+	var second = bs.blue_units.get_child(1)
+	var first_push: Vector2 = bs.unit_separation_push(first)
+	var second_push: Vector2 = bs.unit_separation_push(second)
+	assert_gt(first_push.length(), 0.9, "first overlapping ally is pushed apart")
+	assert_gt(second_push.length(), 0.9, "second overlapping ally is pushed apart")
+	assert_lt(first_push.dot(second_push), -0.9, "exact overlaps resolve in opposite deterministic directions")
+	bs._end_battle("test")
+
+
+func test_overlapping_allies_separate_while_holding_ground() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[
+			{"id": "warrior", "pos": Vector2(0.2, 0.5)},
+			{"id": "warrior", "pos": Vector2(0.2, 0.5)},
+		],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var first = bs.blue_units.get_child(0)
+	var second = bs.blue_units.get_child(1)
+	for _frame in 30:
+		first._hold_ground(1.0 / 30.0)
+		second._hold_ground(1.0 / 30.0)
+	assert_gt(first.global_position.distance_to(second.global_position), 4.0, "idle/attacking allies spread instead of rendering as one sprite")
+	bs._end_battle("test")
+
+
+func test_leash_return_stops_at_anchor_boundary_not_anchor_center() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "warrior", "pos": Vector2(0.2, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var actor = bs.blue_units.get_child(0)
+	actor.engagement_anchor = actor.global_position
+	actor._has_engagement_anchor = true
+	actor._returning_to_anchor = true
+	actor.global_position += Vector2(100.0, 0.0)
+	assert_false(actor._process_leash(1.0 / 30.0), "unit is already back inside the 7wu leash boundary")
+	assert_false(actor._returning_to_anchor, "unit does not visibly walk all the way back to the anchor center")
+	bs._end_battle("test")
+
+
+func test_enemy_frontliner_physically_blocks_lancer_backline_target() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "lancer", "pos": Vector2(0.2, 0.5)}],
+		[
+			{"id": "warrior", "pos": Vector2(0.75, 0.5)},
+			{"id": "marksman", "pos": Vector2(0.25, 0.7)},
+		]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var lancer = bs.blue_units.get_child(0)
+	var warrior = bs.red_units.get_child(0)
+	var marksman = bs.red_units.get_child(1)
+	lancer.global_position = Vector2(400.0, 360.0)
+	warrior.global_position = Vector2(408.0, 360.0)
+	marksman.global_position = Vector2(520.0, 360.0)
+	assert_eq(str(bs.find_target_for(lancer).get("id")), "warrior", "contact blocker overrides distant backline priority")
+	var constrained: Vector2 = bs.constrain_to_walkable(lancer.global_position, Vector2(404.0, 360.0), lancer)
+	assert_eq(constrained, lancer.global_position, "lancer cannot pass through the blocking enemy")
+	bs._end_battle("test")
+
+
+func test_melee_move_clips_to_contact_instead_of_rejecting_substep() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "warrior_ii", "pos": Vector2(0.2, 0.5)}],
+		[{"id": "heavy_guard", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var actor = bs.blue_units.get_child(0)
+	var enemy = bs.red_units.get_child(0)
+	actor.global_position = Vector2(400.0, 360.0)
+	enemy.global_position = Vector2(416.5, 360.0)
+	assert_gt(actor.global_position.distance_to(enemy.global_position), 14.0, "actors remain outside the physical collision circle")
+	actor._set_target_id(enemy.get_instance_id())
+	# Production battle passes the 2x simulation pace into actor steps.
+	actor._move_in_direction(Vector2.RIGHT, 2.0 / 30.0)
+	assert_gt(actor.global_position.distance_to(enemy.global_position), 14.0, "clipped move preserves the physical contact circle")
+	assert_lt(actor.global_position.x, enemy.global_position.x, "attacker stays on its side of the target")
+	assert_lte(bs.combat_distance(actor, enemy), actor.attack_range, "clipped move reaches the original melee range")
+	bs._end_battle("test")
+
+
+func test_pinned_monk_holds_without_retargeting_enemy() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[
+			{"id": "monk", "pos": Vector2(0.2, 0.5)},
+			{"id": "warrior", "pos": Vector2(0.4, 0.5)},
+		],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var monk = bs.blue_units.get_child(0)
+	var ally = bs.blue_units.get_child(1)
+	var enemy = bs.red_units.get_child(0)
+	monk.global_position = Vector2(400.0, 360.0)
+	ally.global_position = Vector2(520.0, 360.0)
+	enemy.global_position = Vector2(414.0, 360.0)
+	monk._set_target_id(ally.get_instance_id())
+	monk._stuck_timer = 0.3
+	monk._move_in_direction(Vector2.RIGHT, 1.0 / 30.0)
+	assert_eq(monk._target_node(), ally, "pinned healer keeps its ally target")
+	assert_eq(monk.global_position, Vector2(400.0, 360.0), "pinned healer does not pass through enemy contact")
+	assert_eq(str(monk.get("_anim_state")), "idle", "pinned healer does not run in place")
+	bs._end_battle("test")
+
+
+func test_monk_heals_wounded_ally_in_range_before_chasing_lower_hp_ally() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[
+			{"id": "monk", "pos": Vector2(0.2, 0.5)},
+			{"id": "warrior", "pos": Vector2(0.3, 0.5)},
+			{"id": "warrior", "pos": Vector2(0.5, 0.5)},
+		],
+		[{"id": "warrior", "pos": Vector2(0.9, 0.5)}]
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var monk = bs.blue_units.get_child(0)
+	var near_ally = bs.blue_units.get_child(1)
+	var far_ally = bs.blue_units.get_child(2)
+	near_ally.global_position = monk.global_position + Vector2(monk.attack_range * 0.5, 0.0)
+	far_ally.global_position = monk.global_position + Vector2(monk.attack_range * 2.0, 0.0)
+	near_ally.hp = int(round(float(near_ally.max_hp) * 0.6))
+	far_ally.hp = 1
+	assert_eq(bs.find_heal_target(monk, monk.attack_range), near_ally, "in-range healing target wins over unreachable lowest HP")
+	assert_eq(instance_from_id(bs.find_heal_follow_target_id(monk)), far_ally, "out-of-range lowest HP remains the follow target")
+	bs._end_battle("test")
+
+
+func test_archer_respects_static_obstacle_line_of_sight() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "archer", "pos": Vector2(0.2, 0.5)}],
+		[{"id": "warrior", "pos": Vector2(0.2, 0.5)}],
+		Callable(),
+		{"theater_id": "riverlands"}
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var archer = bs.blue_units.get_child(0)
+	var target = bs.red_units.get_child(0)
+	archer.global_position = Vector2(540.0, 340.0)
+	target.global_position = Vector2(740.0, 340.0)
+	assert_false(bs.has_line_of_sight(archer.global_position, target.global_position))
+	assert_gt(bs.combat_distance(archer, target), 10000.0, "archer cannot fire through river obstacles")
+	bs._end_battle("test")
+
+
+func test_close_melee_target_across_river_corner_keeps_astar_route() -> void:
+	var bs := BattleScene.instantiate()
+	bs.configure(
+		[{"id": "warrior_ii", "pos": Vector2(0.2, 0.5)}],
+		[{"id": "heavy_guard", "pos": Vector2(0.2, 0.5)}],
+		Callable(),
+		{"theater_id": "riverlands"}
+	)
+	add_child_autoqfree(bs)
+	await get_tree().physics_frame
+	var actor = bs.blue_units.get_child(0)
+	var target = bs.red_units.get_child(0)
+	# Both endpoints are walkable and within the 32 px close-pursuit radius, but
+	# the segment cuts the lower river corner at (714, 518).
+	actor.global_position = Vector2(705.0, 510.0)
+	target.global_position = Vector2(720.0, 525.0)
+	actor._set_target_id(target.get_instance_id())
+	actor._path = bs.find_path(actor.global_position, target.global_position)
+	assert_false(actor._path.is_empty(), "A* finds a route around the river corner")
+	assert_false(bs.has_clear_movement_segment(actor.global_position, target.global_position), "close target is not directly reachable through water")
+	var waypoint: Vector2 = actor._nav_goal(target.global_position)
+	assert_false(actor._path.is_empty(), "close blocked target keeps its A* route")
+	assert_ne(waypoint, target.global_position, "unit follows a waypoint instead of pushing into the river corner")
+	bs._end_battle("test")

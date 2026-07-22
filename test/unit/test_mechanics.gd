@@ -44,7 +44,7 @@ func test_apply_shield_capped() -> void:
 func test_monk_ii_has_heal_shield_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("monk_ii")["mechanics"]
 	assert_true(m.has("heal_shield"))
-	assert_eq(float(m["heal_shield"]["ratio"]), 0.5)
+	assert_eq(int(m["heal_shield"]["amount"]), 8)
 
 func test_archer_ii_has_attack_boost() -> void:
 	var m: Dictionary = GameDB.def_for("archer_ii")["mechanics"]
@@ -74,13 +74,13 @@ func test_low_hp_reduction_above_threshold() -> void:
 
 func test_warrior_ii_has_low_hp_defense() -> void:
 	var m: Dictionary = GameDB.def_for("warrior_ii")["mechanics"]
-	assert_eq(float(m["low_hp_defense"]["threshold"]), 0.4)
-	assert_eq(float(m["low_hp_defense"]["reduction"]), 0.4)
+	assert_eq(float(m["low_hp_defense"]["threshold"]), 0.3)
+	assert_eq(float(m["low_hp_defense"]["reduction"]), 0.1)
 
 func test_lancer_ii_has_charge_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("lancer_ii")["mechanics"]
 	assert_eq(float(m["charge"]["dash"]), 60.0)
-	assert_eq(float(m["charge"]["stun"]), 0.6)
+	assert_eq(float(m["charge"]["stun"]), 0.5)
 
 func test_dash_self_sets_velocity() -> void:
 	var a := _make(Vector2.ZERO, 0, 100)
@@ -109,12 +109,12 @@ func test_find_taunt_target_none_in_range() -> void:
 func test_shield_guard_has_taunt_mechanic() -> void:
 	var m: Dictionary = GameDB.def_for("shield_guard")["mechanics"]
 	assert_true(m.has("taunt"))
-	assert_eq(float(m["damage_reduction"]), 0.3)
+	assert_eq(int(GameDB.def_for("shield_guard")["armor"]), 18)
 
-func test_sword_guard_has_on_kill_reset() -> void:
+func test_sword_guard_no_longer_uses_on_kill_reset() -> void:
 	var m: Dictionary = GameDB.def_for("sword_guard")["mechanics"]
-	assert_true(m.has("on_kill_reset_cooldown"))
-	assert_true(bool(m["on_kill_reset_cooldown"]))
+	assert_false(m.has("on_kill_reset_cooldown"))
+	assert_true(m.has("wound"))
 
 func test_pierce_targets_on_line() -> void:
 	var from := Vector2(0, 0)

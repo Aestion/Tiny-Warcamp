@@ -16,6 +16,11 @@ Thumbs.db
 node_modules/
 dist/
 build/
+test_output/
+
+# Local debug probes
+.dbg_*.gd
+.dbg_*.gd.uid
 
 # Python (tools/)
 __pycache__/

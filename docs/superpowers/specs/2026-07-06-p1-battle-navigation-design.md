@@ -2,8 +2,10 @@
 
 > 日期：2026-07-06
 > 范围：让动态建筑 + 核心基地在战斗阶段**真实阻挡寻路**，单位绕路而非滑边/卡住。仅建筑专用网格 A*，不碰地形（高地/斜坡/侧翼仍是后续地形 P1）。
-> 关联：根目录《玩法策划案》v2.1「地图结构」「核心基地」；`docs/superpowers/specs/2026-06-28-battle-scene-terrain-design.md`（地形 no-A* 决策，本设计不冲突——只管动态建筑）；`docs/# Tiny Warcamp 工程进度对照.md` P1。
+> 关联：根目录《玩法策划案》v2.2「地图结构」「核心基地」；`docs/superpowers/specs/2026-06-28-battle-scene-terrain-design.md`（地形 no-A* 决策，本设计不冲突——只管动态建筑）；`docs/# Tiny Warcamp 工程进度对照.md` P1。
 > 基线代码地图：见本会话子代理报告（battle_scene.gd / unit_actor.gd / combat_actor.gd）。
+
+> 实现状态：已实现。代码落点已变更--实际用 Godot 内置 **AStar2D**（非本设计的自研网格 A*/`BattleNavGrid`）；性能优化后 `nearest_enemy` 用直线距离，tie-break 路径选择见 `battle_scene._select_best` 当前实现。D1-D8 决策与确定性论证仍适用；以代码为真源，叠加与排序见 `architecture-notes.md`。
 
 ## 1. 目标与不做
 

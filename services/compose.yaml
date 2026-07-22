@@ -1,0 +1,35 @@
+name: tiny-warcamp-ghost
+
+services:
+  ghost:
+    build:
+      context: ..
+      dockerfile: services/Dockerfile
+    image: tiny-warcamp-ghost:0.3.1
+    restart: unless-stopped
+    init: true
+    environment:
+      GHOST_API_TOKEN: ${GHOST_API_TOKEN:-}
+      GHOST_RATE_LIMIT_PER_MINUTE: ${GHOST_RATE_LIMIT_PER_MINUTE:-120}
+      GHOST_MAX_BODY_BYTES: "256000"
+    ports:
+      - "127.0.0.1:${GHOST_PORT:-8787}:8787"
+    volumes:
+      - ghost-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8787/readyz', timeout=2))['status']=='ready'"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  ghost-data:

@@ -2,7 +2,8 @@
 
 > 日期：2026-07-03
 > 范围：让 16 条 MVP 配方的产物拥有「可感知机制」，而不仅是数值堆叠。只改 `game_db.gd` / `combat_actor.gd` / `unit_actor.gd` / `building_actor.gd`，新增 `mechanics.gd` 与测试；不碰 `main.gd`（与并行的 P4/P6 接线工作隔离）。
-> 关联：根目录《# Tiny Warcamp 玩法策划案.md》「士兵进阶/建筑进阶」；《# Tiny Warcamp 配方合成系统设计.md》§4.1。
+> 关联：根目录《# Tiny Warcamp 玩法策划案.md》v2.2「士兵进阶/建筑进阶」「配方表」。
+> 实现状态：已实现。建筑机制后续由 P2 plan（2026-07-06）扩展（arrow_tower 增 slow、elite_barracks 增 spawn_shield）；当前机制真源以 `data/units.json` / `data/buildings.json` 为准，叠加规则与排序键见 `architecture-notes.md`。
 
 ## 1. 目标与原则
 

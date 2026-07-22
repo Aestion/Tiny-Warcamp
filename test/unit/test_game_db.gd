@@ -1,20 +1,27 @@
 extends GutTest
 
-# 冒烟测试：验证 GUT 能加载项目脚本并执行断言。
-# 全部通过 = 测试设施可用；可在进入 P2 前用它确认 headless 回路正常。
-# 第一个真正的 P2 测试（如 Pawn II 死亡溅射）会自然充当 RED 验证。
 
 func test_gut_harness_runs() -> void:
-	assert_true(true, "GUT 基础断言可用")
+	assert_true(true)
 
-func test_recipe_count_is_16() -> void:
-	assert_eq(GameDB.RECIPES.size(), 16, "MVP 应有 16 条配方")
 
-func test_find_recipe_shield_guard() -> void:
-	assert_eq(GameDB.find_recipe("pawn", "armor"), "shield_guard", "Pawn + 重甲 应合成 盾卫")
+func test_recipe_count_and_shop_pool_contract() -> void:
+	assert_eq(GameDB.RECIPES.size(), 25)
+	assert_eq(GameDB.shop_pool().size(), 16)
 
-func test_find_recipe_is_symmetric() -> void:
-	assert_eq(GameDB.find_recipe("armor", "pawn"), "shield_guard", "配方应支持任意顺序")
 
-func test_shop_pool_has_16_entries() -> void:
-	assert_eq(GameDB.shop_pool().size(), 16, "商店池应含 5 士兵 + 5 建筑 + 6 素材")
+func test_recipe_lookup_is_symmetric() -> void:
+	assert_eq(GameDB.find_recipe("pawn", "armor"), "shield_guard")
+	assert_eq(GameDB.find_recipe("armor", "pawn"), "shield_guard")
+	assert_eq(GameDB.find_recipe("pawn", "blade"), "axeman")
+	assert_eq(GameDB.find_recipe("monastery", "armor"), "shield_monastery")
+
+
+func test_formal_ruleset_is_loaded() -> void:
+	assert_eq(str(GameDB.RULES.get("ruleset", "")), "formal-v3.0")
+	assert_eq(GameDB.rule_int("run", "target_wins", 0), 8)
+	assert_eq(GameDB.rule_int("run", "starting_morale", 0), 5)
+	assert_eq(GameDB.rule_int("run", "starting_gold", 0), 10)
+	assert_eq(GameDB.rule_int("battle", "duration_seconds", 0), 75)
+	assert_eq(GameDB.rule_int("battle", "max_steps", 0), 2250)
+	assert_eq(GameDB.rule_int("content", "recipe_count", 0), 25)

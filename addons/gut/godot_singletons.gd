@@ -2,7 +2,8 @@
 # This file is auto-generated as part of the release process.  GUT maintainers
 # should not change this file manually.
 static var class_ref = [
-	AccessibilityServer,
+	# AccessibilityServer is not exposed as a GDScript singleton in Godot 4.6.
+	# Keep it out of this generated compatibility list so GUT can load cleanly.
 	AudioServer,
 	CameraServer,
 	ClassDB,

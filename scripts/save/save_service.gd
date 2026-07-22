@@ -3,7 +3,9 @@ extends Node
 signal profile_mounted(profile: Dictionary)
 signal run_saved(path: String)
 
-const SCHEMA_VERSION := 1
+const RUN_SAVE_SCHEMA_VERSION := 3
+const META_SCHEMA_VERSION := 3
+const SETTINGS_SCHEMA_VERSION := 1
 
 var current_profile := {}
 var profile_dir := ""
@@ -41,7 +43,7 @@ func load_progression(defaults := {}) -> Dictionary:
 
 
 func save_progression(data: Dictionary) -> bool:
-	var payload := _with_save_metadata(data)
+	var payload := _with_document_metadata(data, META_SCHEMA_VERSION, "meta_progression")
 	return write_json("progression.json", payload)
 
 
@@ -50,16 +52,17 @@ func load_profile_settings(defaults := {}) -> Dictionary:
 
 
 func save_profile_settings(data: Dictionary) -> bool:
-	var payload := _with_save_metadata(data)
+	var payload := _with_document_metadata(data, SETTINGS_SCHEMA_VERSION, "profile_settings")
 	return write_json("settings_profile.json", payload)
 
 
 func load_run(defaults := {}) -> Dictionary:
-	return read_json("runs/autosave.json", defaults)
+	var payload := read_json("runs/autosave.json", defaults)
+	return migrate_run_payload(payload)
 
 
 func save_run(data: Dictionary) -> bool:
-	var payload := _with_save_metadata(data)
+	var payload := _with_run_metadata(data)
 	var ok := write_json("runs/autosave.json", payload)
 	if ok:
 		run_saved.emit(profile_path("runs/autosave.json"))
@@ -67,11 +70,12 @@ func save_run(data: Dictionary) -> bool:
 
 
 func load_run_slot(slot_id: String, defaults := {}) -> Dictionary:
-	return read_json("runs/%s.json" % _safe_slot_id(slot_id), defaults)
+	var payload := read_json("runs/%s.json" % _safe_slot_id(slot_id), defaults)
+	return migrate_run_payload(payload)
 
 
 func save_run_slot(slot_id: String, data: Dictionary) -> bool:
-	var payload := _with_save_metadata(data)
+	var payload := _with_run_metadata(data)
 	payload["slot_id"] = _safe_slot_id(slot_id)
 	return write_json("runs/%s.json" % _safe_slot_id(slot_id), payload)
 
@@ -147,12 +151,55 @@ func profile_path(relative_path: String) -> String:
 	return "%s/%s" % [profile_dir, relative_path]
 
 
-func _with_save_metadata(data: Dictionary) -> Dictionary:
+func _with_document_metadata(data: Dictionary, schema_version: int, document_type: String) -> Dictionary:
 	var payload := data.duplicate(true)
-	payload["schema_version"] = int(payload.get("schema_version", SCHEMA_VERSION))
+	payload["schema_version"] = schema_version
+	payload["document_type"] = document_type
 	payload["updated_at"] = Time.get_unix_time_from_system()
 	payload["profile_id"] = str(current_profile.get("profile_id", ""))
 	return payload
+
+
+func _with_run_metadata(data: Dictionary) -> Dictionary:
+	var payload := _with_document_metadata(data, RUN_SAVE_SCHEMA_VERSION, "run_save")
+	payload["ruleset"] = str(GameDB.RULES.get("ruleset", "formal-v3.0"))
+	return payload
+
+
+func migrate_run_payload(data: Dictionary) -> Dictionary:
+	if data.is_empty():
+		return {}
+	var current_ruleset := str(GameDB.RULES.get("ruleset", "formal-v3.0"))
+	var schema_version := int(data.get("schema_version", 0))
+	var saved_ruleset := str(data.get("ruleset", ""))
+	if schema_version == RUN_SAVE_SCHEMA_VERSION and saved_ruleset == current_ruleset:
+		var normalized := data.duplicate(true)
+		if not normalized.has("morale") and normalized.has("lives"):
+			normalized["morale"] = int(normalized["lives"])
+		if not normalized.has("battle_index") and normalized.has("round_index"):
+			normalized["battle_index"] = int(normalized["round_index"])
+		normalized.erase("lives")
+		normalized.erase("round_index")
+		return normalized
+	var retired := {
+		"schema_version": RUN_SAVE_SCHEMA_VERSION,
+		"document_type": "run_save",
+		"ruleset": current_ruleset,
+		"run_state": "retired",
+		"retired_legacy_run": true,
+		"retired_reason": "legacy_ruleset_incompatible",
+		"legacy_schema_version": schema_version,
+		"legacy_ruleset": saved_ruleset,
+		"updated_at": data.get("updated_at", Time.get_unix_time_from_system()),
+		"profile_id": str(data.get("profile_id", current_profile.get("profile_id", ""))),
+	}
+	for key in [
+		"slot_id", "runs_played", "runs_won", "runs_lost", "best_score", "best_wins",
+		"last_score", "last_wins", "last_run_state", "last_completed_at",
+	]:
+		if data.has(key):
+			retired[key] = data[key]
+	return retired
 
 
 func _dictionary_fallback(fallback) -> Dictionary:

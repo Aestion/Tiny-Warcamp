@@ -1,8 +1,8 @@
 {
-  "blade": {"name":"Blade","cost":2,"icon":"res://art/tiny_swords/materials/blade.png"},
-  "armor": {"name":"Armor","cost":2,"icon":"res://art/tiny_swords/materials/armor.png"},
-  "arrow": {"name":"Arrow","cost":2,"icon":"res://art/tiny_swords/materials/arrow.png"},
-  "medicine": {"name":"Medicine","cost":2,"icon":"res://art/tiny_swords/materials/medicine.png"},
-  "banner_mat": {"name":"War Flag","cost":2,"icon":"res://art/tiny_swords/materials/banner_mat.png"},
-  "stone": {"name":"Stone","cost":2,"icon":"res://art/tiny_swords/materials/stone.png"}
+  "blade": {"name":"Blade","type":"material","rarity":"common","rank":"I","variant":"base","pack_id":"standard","shop_stage":"all","combat_power":0,"cost":2,"icon":"res://art/tiny_swords/materials/blade.png"},
+  "armor": {"name":"Armor","type":"material","rarity":"common","rank":"I","variant":"base","pack_id":"standard","shop_stage":"all","combat_power":0,"cost":2,"icon":"res://art/tiny_swords/materials/armor.png"},
+  "arrow": {"name":"Arrow","type":"material","rarity":"uncommon","rank":"I","variant":"base","pack_id":"standard","shop_stage":"all","combat_power":0,"cost":3,"icon":"res://art/tiny_swords/materials/arrow.png"},
+  "medicine": {"name":"Medicine","type":"material","rarity":"uncommon","rank":"I","variant":"base","pack_id":"standard","shop_stage":"all","combat_power":0,"cost":3,"icon":"res://art/tiny_swords/materials/medicine.png"},
+  "banner_mat": {"name":"War Flag","type":"material","rarity":"rare","rank":"I","variant":"base","pack_id":"standard","shop_stage":"all","combat_power":0,"cost":4,"icon":"res://art/tiny_swords/materials/banner_mat.png"},
+  "stone": {"name":"Stone","type":"material","rarity":"common","rank":"I","variant":"base","pack_id":"standard","shop_stage":"all","combat_power":0,"cost":2,"icon":"res://art/tiny_swords/materials/stone.png"}
 }

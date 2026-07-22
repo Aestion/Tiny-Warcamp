@@ -12,7 +12,10 @@ func set_ratio(value: float) -> void:
 	queue_redraw()
 
 func set_team(team: int) -> void:
-	fill_color = Color(0.25, 0.78, 0.82, 1.0) if team == 0 else Color(0.92, 0.32, 0.3, 1.0)
+	if has_node("/root/SettingsService"):
+		fill_color = get_node("/root/SettingsService").semantic_color("information" if team == 0 else "danger")
+	else:
+		fill_color = Color(0.25, 0.78, 0.82, 1.0) if team == 0 else Color(0.92, 0.32, 0.3, 1.0)
 	queue_redraw()
 
 func _draw() -> void:

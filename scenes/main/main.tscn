@@ -17,39 +17,101 @@ script = ExtResource("2_deploy_board")
 offset_left = 16.0
 offset_top = 10.0
 offset_right = 1264.0
-offset_bottom = 58.0
+offset_bottom = 70.0
 
 [node name="TopContent" type="HBoxContainer" parent="PrepUI/TopBar"]
-theme_override_constants/separation = 18
+theme_override_constants/separation = 8
 
 [node name="StatusLabel" type="Label" parent="PrepUI/TopBar/TopContent"]
+visible = false
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
-text = "资源"
+text = ""
+
+[node name="PhaseLabel" type="Label" parent="PrepUI/TopBar/TopContent"]
+custom_minimum_size = Vector2(92, 0)
+theme_override_font_sizes/font_size = 17
+text = ""
+vertical_alignment = 1
+
+[node name="GoldChip" type="PanelContainer" parent="PrepUI/TopBar/TopContent"]
+custom_minimum_size = Vector2(82, 34)
+
+[node name="Value" type="Label" parent="PrepUI/TopBar/TopContent/GoldChip"]
+theme_override_font_sizes/font_size = 15
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LivesChip" type="PanelContainer" parent="PrepUI/TopBar/TopContent"]
+custom_minimum_size = Vector2(72, 34)
+
+[node name="Value" type="Label" parent="PrepUI/TopBar/TopContent/LivesChip"]
+theme_override_font_sizes/font_size = 15
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="WinsChip" type="PanelContainer" parent="PrepUI/TopBar/TopContent"]
+custom_minimum_size = Vector2(88, 34)
+
+[node name="Value" type="Label" parent="PrepUI/TopBar/TopContent/WinsChip"]
+theme_override_font_sizes/font_size = 15
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PopChip" type="PanelContainer" parent="PrepUI/TopBar/TopContent"]
+custom_minimum_size = Vector2(88, 34)
+
+[node name="Value" type="Label" parent="PrepUI/TopBar/TopContent/PopChip"]
+theme_override_font_sizes/font_size = 15
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StashChip" type="PanelContainer" parent="PrepUI/TopBar/TopContent"]
+custom_minimum_size = Vector2(90, 34)
+
+[node name="Value" type="Label" parent="PrepUI/TopBar/TopContent/StashChip"]
+theme_override_font_sizes/font_size = 15
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TopSpacer" type="Control" parent="PrepUI/TopBar/TopContent"]
+size_flags_horizontal = 3
 
 [node name="RoundLabel" type="Label" parent="PrepUI/TopBar/TopContent"]
+custom_minimum_size = Vector2(124, 0)
 theme_override_font_sizes/font_size = 18
-text = "第 1 轮"
+text = ""
+vertical_alignment = 1
+clip_text = true
 
 [node name="IntelLabel" type="Label" parent="PrepUI/TopBar/TopContent"]
-theme_override_font_sizes/font_size = 16
-text = "情报"
+custom_minimum_size = Vector2(220, 0)
+theme_override_font_sizes/font_size = 15
+text = ""
+vertical_alignment = 1
+clip_text = true
 
 [node name="ShopPanel" type="PanelContainer" parent="PrepUI"]
 offset_left = 16.0
-offset_top = 66.0
-offset_right = 316.0
-offset_bottom = 600.0
+offset_top = 80.0
+offset_right = 270.0
+offset_bottom = 574.0
 
 [node name="ShopContent" type="VBoxContainer" parent="PrepUI/ShopPanel"]
 theme_override_constants/separation = 6
 
 [node name="ShopTitle" type="Label" parent="PrepUI/ShopPanel/ShopContent"]
 theme_override_font_sizes/font_size = 20
-text = "🛒 商店"
+text = ""
 
 [node name="RerollButton" type="Button" parent="PrepUI/ShopPanel/ShopContent"]
-text = "刷新 (2💰)"
+custom_minimum_size = Vector2(0, 34)
+text = ""
 
 [node name="ShopScroll" type="ScrollContainer" parent="PrepUI/ShopPanel/ShopContent"]
 size_flags_vertical = 3
@@ -59,70 +121,147 @@ horizontal_scroll_mode = 0
 columns = 1
 theme_override_constants/v_separation = 6
 
-[node name="StashPanel" type="PanelContainer" parent="PrepUI"]
-offset_left = 964.0
-offset_top = 66.0
-offset_right = 1264.0
-offset_bottom = 600.0
+[node name="CampHeader" type="PanelContainer" parent="PrepUI"]
+offset_left = 286.0
+offset_top = 80.0
+offset_right = 998.0
+offset_bottom = 136.0
 
-[node name="StashContent" type="VBoxContainer" parent="PrepUI/StashPanel"]
-theme_override_constants/separation = 6
+[node name="CampHeaderContent" type="HBoxContainer" parent="PrepUI/CampHeader"]
+theme_override_constants/separation = 10
 
-[node name="StashTitle" type="Label" parent="PrepUI/StashPanel/StashContent"]
+[node name="CampTitle" type="Label" parent="PrepUI/CampHeader/CampHeaderContent"]
+custom_minimum_size = Vector2(230, 0)
 theme_override_font_sizes/font_size = 20
-text = "📦 暂存区"
+text = ""
+vertical_alignment = 1
 
-[node name="StashScroll" type="ScrollContainer" parent="PrepUI/StashPanel/StashContent"]
+[node name="CampHint" type="Label" parent="PrepUI/CampHeader/CampHeaderContent"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = ""
+vertical_alignment = 1
+clip_text = true
+
+[node name="FieldZone" type="Control" parent="PrepUI"]
+offset_left = 294.0
+offset_top = 142.0
+offset_right = 990.0
+offset_bottom = 574.0
+
+[node name="FormationPanel" type="PanelContainer" parent="PrepUI"]
+offset_left = 1010.0
+offset_top = 80.0
+offset_right = 1264.0
+offset_bottom = 574.0
+
+[node name="FormationContent" type="VBoxContainer" parent="PrepUI/FormationPanel"]
+theme_override_constants/separation = 5
+
+[node name="FormationTitle" type="Label" parent="PrepUI/FormationPanel/FormationContent"]
+theme_override_font_sizes/font_size = 19
+text = ""
+
+[node name="FormationHint" type="Label" parent="PrepUI/FormationPanel/FormationContent"]
+theme_override_font_sizes/font_size = 12
+text = ""
+clip_text = true
+
+[node name="FormationScroll" type="ScrollContainer" parent="PrepUI/FormationPanel/FormationContent"]
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="StashBox" type="GridContainer" parent="PrepUI/StashPanel/StashContent/StashScroll"]
+[node name="FormationBox" type="GridContainer" parent="PrepUI/FormationPanel/FormationContent/FormationScroll"]
 columns = 1
-theme_override_constants/v_separation = 6
+theme_override_constants/v_separation = 5
 
-[node name="Actions" type="HBoxContainer" parent="PrepUI/StashPanel/StashContent"]
-custom_minimum_size = Vector2(0, 30)
-theme_override_constants/separation = 6
+[node name="StashPanel" type="PanelContainer" parent="PrepUI"]
+offset_left = 16.0
+offset_top = 584.0
+offset_right = 998.0
+offset_bottom = 700.0
 
-[node name="AutoButton" type="Button" parent="PrepUI/StashPanel/StashContent/Actions"]
-custom_minimum_size = Vector2(0, 28)
+[node name="StashContent" type="HBoxContainer" parent="PrepUI/StashPanel"]
+theme_override_constants/separation = 5
+
+[node name="StashInfo" type="VBoxContainer" parent="PrepUI/StashPanel/StashContent"]
+custom_minimum_size = Vector2(190, 0)
+size_flags_vertical = 4
+theme_override_constants/separation = 3
+
+[node name="StashTitle" type="Label" parent="PrepUI/StashPanel/StashContent/StashInfo"]
+theme_override_font_sizes/font_size = 19
+text = ""
+vertical_alignment = 1
+
+[node name="StashHint" type="Label" parent="PrepUI/StashPanel/StashContent/StashInfo"]
+custom_minimum_size = Vector2(0, 14)
+theme_override_font_sizes/font_size = 10
+text = ""
+autowrap_mode = 2
+max_lines_visible = 1
+clip_text = true
+
+[node name="StashScroll" type="ScrollContainer" parent="PrepUI/StashPanel/StashContent"]
 size_flags_horizontal = 3
-text = "自动布阵"
+size_flags_vertical = 3
+horizontal_scroll_mode = 1
+vertical_scroll_mode = 0
 
-[node name="CombineButton" type="Button" parent="PrepUI/StashPanel/StashContent/Actions"]
-custom_minimum_size = Vector2(0, 28)
+[node name="StashBox" type="GridContainer" parent="PrepUI/StashPanel/StashContent/StashScroll"]
+columns = 10
+theme_override_constants/v_separation = 5
+theme_override_constants/h_separation = 5
+
+[node name="Actions" type="GridContainer" parent="PrepUI/StashPanel/StashContent/StashInfo"]
+custom_minimum_size = Vector2(0, 54)
+size_flags_vertical = 4
+columns = 2
+theme_override_constants/separation = 5
+theme_override_constants/v_separation = 3
+
+[node name="AutoButton" type="Button" parent="PrepUI/StashPanel/StashContent/StashInfo/Actions"]
+custom_minimum_size = Vector2(0, 25)
 size_flags_horizontal = 3
-text = "合成"
+text = ""
 
-[node name="SellButton" type="Button" parent="PrepUI/StashPanel/StashContent/Actions"]
-custom_minimum_size = Vector2(0, 28)
+[node name="CombineButton" type="Button" parent="PrepUI/StashPanel/StashContent/StashInfo/Actions"]
+custom_minimum_size = Vector2(0, 25)
 size_flags_horizontal = 3
-text = "卖出"
+text = ""
 
-[node name="FieldZone" type="Control" parent="PrepUI"]
-offset_left = 336.0
-offset_top = 156.0
-offset_right = 936.0
-offset_bottom = 572.0
+[node name="SellButton" type="Button" parent="PrepUI/StashPanel/StashContent/StashInfo/Actions"]
+custom_minimum_size = Vector2(0, 25)
+size_flags_horizontal = 3
+text = ""
+
+[node name="WithdrawButton" type="Button" parent="PrepUI/StashPanel/StashContent/StashInfo/Actions"]
+custom_minimum_size = Vector2(0, 25)
+size_flags_horizontal = 3
+text = ""
 
 [node name="BottomBar" type="PanelContainer" parent="PrepUI"]
-offset_left = 16.0
-offset_top = 608.0
+offset_left = 1010.0
+offset_top = 584.0
 offset_right = 1264.0
 offset_bottom = 700.0
 
-[node name="BottomContent" type="HBoxContainer" parent="PrepUI/BottomBar"]
-theme_override_constants/separation = 16
+[node name="BottomContent" type="VBoxContainer" parent="PrepUI/BottomBar"]
+theme_override_constants/separation = 5
 
 [node name="HintLabel" type="Label" parent="PrepUI/BottomBar/BottomContent"]
 size_flags_horizontal = 3
 size_flags_vertical = 1
-theme_override_font_sizes/font_size = 16
+custom_minimum_size = Vector2(0, 34)
+theme_override_font_sizes/font_size = 12
 autowrap_mode = 2
-text = "侦察敌情，调整阵型，然后开战。"
+max_lines_visible = 2
+clip_text = true
+text = ""
 
 [node name="StartBattleButton" type="Button" parent="PrepUI/BottomBar/BottomContent"]
-custom_minimum_size = Vector2(180, 56)
+custom_minimum_size = Vector2(0, 56)
+size_flags_horizontal = 3
 size_flags_vertical = 4
-theme_override_font_sizes/font_size = 20
-text = "开战 ▶"
+theme_override_font_sizes/font_size = 16
+text = ""

@@ -1,20 +1,18 @@
 class_name CardHelpers
 extends RefCounted
+const L10n := preload("res://scripts/localization/l10n.gd")
 
 # 共享卡片渲染助手（ShopPanel + main.gd stash 卡片共用）。
 
-const CN_NAMES := {
-	"pawn": "步兵", "warrior": "战士", "archer": "弓手", "lancer": "枪骑", "monk": "修士",
-	"pawn_ii": "步兵 II", "warrior_ii": "战士 II", "archer_ii": "弓手 II", "lancer_ii": "枪骑 II", "monk_ii": "修士 II",
-	"shield_guard": "盾卫", "sword_guard": "剑卫", "marksman": "神射手", "heavy_cavalry": "重骑", "bishop": "主教",
-	"tower": "守卫塔", "barracks": "兵营", "banner": "军旗", "monastery": "修道院", "house": "民居",
-	"arrow_tower": "强弩塔", "elite_barracks": "精兵营", "war_banner": "战争旗", "great_monastery": "大修道院",
-	"house_ii": "民居 II", "house_iii": "民居 III",
-	"blade": "利刃", "armor": "重甲", "arrow": "羽箭", "medicine": "圣药", "banner_mat": "战旗", "stone": "石料",
-}
+# Card borders only express that this is an actionable card. Quality and selection use separate signals.
+const CARD_BORDER_COLOR := Color(0.48, 0.68, 0.54, 0.96)
+const CARD_SELECTED_MARK_COLOR := Color(1.0, 0.82, 0.28, 1.0)
+const QUALITY_COMMON_COLOR := Color(0.88, 0.92, 0.84, 1.0)
+const QUALITY_UNCOMMON_COLOR := Color(0.42, 0.96, 0.58, 1.0)
+const QUALITY_RARE_COLOR := Color(0.46, 0.78, 1.0, 1.0)
 
 static func cn(id: String) -> String:
-	return str(CN_NAMES.get(id, GameDB.display_name(id)))
+	return GameDB.display_name(id)
 
 static func style_button(button: Button, color: Color) -> void:
 	var normal := StyleBoxFlat.new()
@@ -43,11 +41,13 @@ static func style_button(button: Button, color: Color) -> void:
 static func card_style(id: String, is_selected: bool, can_combine := false, deployed := false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.10, 0.14, 0.12, 0.98) if deployed else Color(0.08, 0.11, 0.10, 0.98)
+	if is_selected:
+		style.bg_color = style.bg_color.lightened(0.10)
 	style.border_width_left = 3
 	style.border_width_top = 3
 	style.border_width_right = 3
 	style.border_width_bottom = 3
-	style.border_color = color_for_item(id, is_selected, can_combine)
+	style.border_color = CARD_BORDER_COLOR
 	style.corner_radius_top_left = 6
 	style.corner_radius_top_right = 6
 	style.corner_radius_bottom_left = 6
@@ -60,60 +60,74 @@ static func card_style(id: String, is_selected: bool, can_combine := false, depl
 
 static func status_tag(id: String, deployed: bool) -> String:
 	if GameDB.type_for(id) == GameDB.TYPE_MATERIAL:
-		return "素材"
-	return "上场" if deployed else "待命"
+		return L10n.text("runtime.scripts.ui.card_helpers.0074.01")
+	return L10n.text("runtime.scripts.ui.card_helpers.0075.01") if deployed else L10n.text("runtime.scripts.ui.card_helpers.0075.02")
 
 static func summary_for_item(id: String) -> String:
 	var type := GameDB.type_for(id)
 	var def := GameDB.def_for(id)
 	if type == GameDB.TYPE_UNIT:
 		if def.has("heal"):
-			return "%s  血 %d  治疗 %d  射程 %d" % [role_label_for(id), int(def.hp), int(def.heal), int(def.range)]
-		return "%s  血 %d  攻 %d  射程 %d" % [role_label_for(id), int(def.hp), int(def.damage), int(def.range)]
+			return L10n.text("runtime.scripts.ui.card_helpers.0082.01") % [role_label_for(id), int(def.hp), int(def.heal), int(def.range)]
+		return L10n.text("runtime.scripts.ui.card_helpers.0083.01") % [role_label_for(id), int(def.hp), int(def.damage), int(def.range)]
 	if type == GameDB.TYPE_BUILDING:
 		if def.has("pop_bonus"):
-			return "民生  人口 +%d  血 %d" % [int(def.pop_bonus), int(def.hp)]
+			return L10n.text("runtime.scripts.ui.card_helpers.0086.01") % [int(def.pop_bonus), int(def.hp)]
 		if def.has("spawn"):
-			return "兵营  生成 %s  血 %d" % [cn(str(def.spawn)), int(def.hp)]
+			return L10n.text("runtime.scripts.ui.card_helpers.0088.01") % [cn(str(def.spawn)), int(def.hp)]
 		if def.has("heal"):
-			return "支援  治疗 %d  范围 %d" % [int(def.heal), int(def.range)]
+			return L10n.text("runtime.scripts.ui.card_helpers.0090.01") % [int(def.heal), int(def.range)]
 		if def.has("buff_damage"):
-			return "军旗  攻击 +%d  范围 %d" % [int(def.buff_damage), int(def.buff_radius)]
-		return "防御  攻 %d  范围 %d" % [int(def.get("damage", 0)), int(def.get("range", 0))]
-	return "素材  用于合成进阶"
+			return L10n.text("runtime.scripts.ui.card_helpers.0092.01") % [int(def.buff_damage), int(def.buff_radius)]
+		return L10n.text("runtime.scripts.ui.card_helpers.0093.01") % [int(def.get("damage", 0)), int(def.get("range", 0))]
+	return L10n.text("runtime.scripts.ui.card_helpers.0094.01")
 
 static func role_label_for(id: String) -> String:
 	if id == "shield_guard":
-		return "坦克"
+		return L10n.text("runtime.scripts.ui.card_helpers.0098.01")
 	if id == "sword_guard":
-		return "决斗"
+		return L10n.text("runtime.scripts.ui.card_helpers.0100.01")
 	if id == "marksman":
-		return "狙击"
+		return L10n.text("runtime.scripts.ui.card_helpers.0102.01")
 	if id == "heavy_cavalry":
-		return "突袭"
+		return L10n.text("runtime.scripts.ui.card_helpers.0104.01")
 	if id == "bishop":
-		return "治疗"
+		return L10n.text("runtime.scripts.ui.card_helpers.0106.01")
+	if id == "axeman":
+		return L10n.text("runtime.scripts.ui.card_helpers.0108.01")
+	if id == "heavy_guard":
+		return L10n.text("runtime.scripts.ui.card_helpers.0110.01")
+	if id == "field_medic":
+		return L10n.text("runtime.scripts.ui.card_helpers.0112.01")
+	if id == "reaper_lancer":
+		return L10n.text("runtime.scripts.ui.card_helpers.0114.01")
+	if id == "war_monk":
+		return L10n.text("runtime.scripts.ui.card_helpers.0116.01")
 	if id.contains("archer"):
-		return "远程"
+		return L10n.text("runtime.scripts.ui.card_helpers.0118.01")
 	if id.contains("lancer"):
-		return "侧翼"
-	if id.contains("monk"):
-		return "治疗"
+		return L10n.text("runtime.scripts.ui.card_helpers.0120.01")
+	if id.contains("monk") or id == "war_monk":
+		return L10n.text("runtime.scripts.ui.card_helpers.0106.01")
+	if id == "axeman":
+		return L10n.text("runtime.scripts.ui.card_helpers.0108.01")
+	if id == "heavy_guard":
+		return L10n.text("runtime.scripts.ui.card_helpers.0126.01")
 	if id.contains("warrior"):
-		return "前排"
-	return "士兵"
+		return L10n.text("runtime.scripts.ui.card_helpers.0126.01")
+	return L10n.text("runtime.scripts.ui.card_helpers.0129.01")
 
-static func color_for_item(id: String, is_selected: bool, can_combine := false) -> Color:
-	if is_selected:
-		return Color(1.0, 0.9, 0.25)
-	if can_combine:
-		return Color(0.45, 1.0, 0.48)
-	var type := GameDB.type_for(id)
-	if type == GameDB.TYPE_UNIT:
-		return Color(0.28, 0.68, 1.0)
-	if type == GameDB.TYPE_BUILDING:
-		return Color(0.78, 0.58, 0.28)
-	return Color(0.65, 0.45, 0.95)
+static func quality_for_item(id: String) -> String:
+	return GameDB.rarity_for(id)
+
+static func quality_color_for(id: String) -> Color:
+	match quality_for_item(id):
+		"uncommon":
+			return QUALITY_UNCOMMON_COLOR
+		"rare":
+			return QUALITY_RARE_COLOR
+		_:
+			return QUALITY_COMMON_COLOR
 
 static func texture_for_item(id: String, team := 0) -> Texture2D:
 	var type := GameDB.type_for(id)
@@ -125,6 +139,17 @@ static func texture_for_item(id: String, team := 0) -> Texture2D:
 	if type == GameDB.TYPE_UNIT:
 		return first_frame_texture(texture)
 	return texture
+
+
+static func variant_badge_texture_for(id: String) -> Texture2D:
+	var variant := str(GameDB.def_for(id).get("variant", "base"))
+	var material_id: String = str({
+		"armor": "armor", "blade": "blade", "arrow": "arrow",
+		"medicine": "medicine", "banner": "banner_mat", "stone": "stone",
+	}.get(variant, ""))
+	if material_id == "":
+		return null
+	return load(str(GameDB.MATERIALS.get(material_id, {}).get("icon", "")))
 
 static func first_frame_texture(texture: Texture2D) -> Texture2D:
 	if not texture:

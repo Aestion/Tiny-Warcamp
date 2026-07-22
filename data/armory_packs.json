@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "pack_contract": {
+    "base_units": 5,
+    "base_buildings": 5,
+    "materials": 6,
+    "recipes": 25
+  },
+  "packs": {
+    "standard": {
+      "name": "@loc:data.armory_packs.packs.standard.name",
+      "enabled": true,
+      "competitive": true,
+      "available_to_all": true,
+      "unit_ids": [
+        "pawn",
+        "warrior",
+        "archer",
+        "lancer",
+        "monk",
+        "pawn_ii",
+        "warrior_ii",
+        "archer_ii",
+        "lancer_ii",
+        "monk_ii",
+        "shield_guard",
+        "sword_guard",
+        "marksman",
+        "heavy_cavalry",
+        "bishop",
+        "axeman",
+        "heavy_guard",
+        "field_medic",
+        "reaper_lancer",
+        "war_monk"
+      ],
+      "building_ids": [
+        "tower",
+        "barracks",
+        "banner",
+        "monastery",
+        "house",
+        "arrow_tower",
+        "elite_barracks",
+        "war_banner",
+        "great_monastery",
+        "house_ii",
+        "house_iii",
+        "cannon_tower",
+        "assault_barracks",
+        "holy_banner",
+        "shield_monastery"
+      ],
+      "material_ids": [
+        "blade",
+        "armor",
+        "arrow",
+        "medicine",
+        "banner_mat",
+        "stone"
+      ],
+      "recipe_count": 25
+    },
+    "expansion_template": {
+      "name": "@loc:data.armory_packs.packs.expansion_template.name",
+      "enabled": false,
+      "competitive": false,
+      "available_to_all": false,
+      "unit_ids": [],
+      "building_ids": [],
+      "material_ids": [],
+      "recipe_count": 0
+    }
+  }
+}

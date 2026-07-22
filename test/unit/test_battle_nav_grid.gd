@@ -97,16 +97,31 @@ func test_find_path_sealed_returns_empty() -> void:
 
 func test_path_distance_matches_path() -> void:
 	var g := BattleNavGrid.new(Rect2(0, 0, 120, 48), 12.0)
-	var path := g.find_path(Vector2(6, 6), Vector2(114, 42))
-	var expected := 0.0
+	var from := Vector2(1, 2)
+	var to := Vector2(118, 46)
+	var path := g.find_path(from, to)
+	var expected := from.distance_to(path[0])
 	for i in range(1, path.size()):
 		expected += Vector2(path[i - 1]).distance_to(Vector2(path[i]))
-	assert_true(abs(g.path_distance(Vector2(6, 6), Vector2(114, 42)) - expected) < 0.001)
+	expected += Vector2(path[path.size() - 1]).distance_to(to)
+	assert_true(abs(g.path_distance(from, to) - expected) < 0.001)
 
 
-func test_path_distance_same_cell_zero() -> void:
+func test_path_distance_same_cell_uses_continuous_distance() -> void:
 	var g := BattleNavGrid.new(Rect2(0, 0, 120, 48), 12.0)
-	assert_eq(g.path_distance(Vector2(6, 6), Vector2(8, 8)), 0.0)
+	var from := Vector2(2, 2)
+	var to := Vector2(10, 10)
+	assert_almost_eq(g.path_distance(from, to), from.distance_to(to), 0.001)
+
+
+func test_blocked_padding_start_snaps_to_nearest_walkable_cell() -> void:
+	var g := BattleNavGrid.new(Rect2(0, 0, 120, 48), 12.0)
+	g.mark_blocked_rect(Rect2(0, 12, 12, 12), 0)
+	var from := Vector2(6, 18)
+	var to := Vector2(114, 18)
+	assert_true(g.is_reachable(from, to), "unit inside a padded nav cell can leave through its nearest open cell")
+	assert_false(g.find_path(from, to).is_empty())
+	assert_lt(g.path_distance(from, to), INF)
 
 
 func test_path_distance_unreachable_inf() -> void:
@@ -144,5 +159,4 @@ func _path_length(path: Array, start: Vector2) -> float:
 	for i in range(1, path.size()):
 		total += Vector2(path[i - 1]).distance_to(Vector2(path[i]))
 	return total
-
 

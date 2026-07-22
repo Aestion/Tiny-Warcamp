@@ -1,12 +1,13 @@
 class_name DeployGeometry
 extends RefCounted
+const L10n := preload("res://scripts/localization/l10n.gd")
 
 # 部署几何共享模块（main.gd DeployBoard + 未来 StashPanelUI 共用）。
 # 实例方法用 _deploy_rect + _rc.stash；坐标变换 battle_*_to_prep 是 static（在 deploy_rect 计算前调用）。
 
 const CardHelpers = preload("res://scripts/ui/card_helpers.gd")
 const BATTLE_VIEW_SIZE := Vector2(1280, 720)
-const MAP_RECT := Rect2(Vector2(324, 128), Vector2(624, 351))
+const MAP_RECT := Rect2(Vector2(282, 124), Vector2(716, 402))
 const DEPLOY_NAV_SAMPLE := 12.0
 const DEPLOY_NAV_CLEARANCE := 5.0
 
@@ -17,6 +18,10 @@ var _last_placement_error := ""
 func _init(deploy_rect: Rect2, rc) -> void:
 	_deploy_rect = deploy_rect
 	_rc = rc
+
+
+func set_deploy_rect(value: Rect2) -> void:
+	_deploy_rect = value
 
 static func battle_point_to_prep(point: Vector2) -> Vector2:
 	return MAP_RECT.position + Vector2(point.x / BATTLE_VIEW_SIZE.x * MAP_RECT.size.x, point.y / BATTLE_VIEW_SIZE.y * MAP_RECT.size.y)
@@ -31,10 +36,10 @@ func can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
 	var center := field_pos_to_screen(field_pos)
 	var bounds := footprint_bounds(id, center)
 	if bounds.position.x < _deploy_rect.position.x or bounds.end.x > _deploy_rect.end.x:
-		_last_placement_error = "%s 超出部署区边界。" % CardHelpers.cn(id)
+		_last_placement_error = L10n.text("runtime.scripts.ui.deploy_geometry.0038.01") % CardHelpers.cn(id)
 		return false
 	if bounds.position.y < _deploy_rect.position.y or bounds.end.y > _deploy_rect.end.y:
-		_last_placement_error = "%s 超出部署区边界。" % CardHelpers.cn(id)
+		_last_placement_error = L10n.text("runtime.scripts.ui.deploy_geometry.0038.01") % CardHelpers.cn(id)
 		return false
 	for i in _rc.stash.size():
 		if i == moving_index or not bool(_rc.stash[i]["deployed"]):
@@ -42,10 +47,10 @@ func can_place_item(id: String, field_pos: Vector2, moving_index: int) -> bool:
 		var other_id := str(_rc.stash[i]["id"])
 		var other_center := field_pos_to_screen(_rc.stash[i]["pos"])
 		if footprints_overlap(id, center, other_id, other_center):
-			_last_placement_error = "%s 会和 %s 重叠。" % [CardHelpers.cn(id), CardHelpers.cn(other_id)]
+			_last_placement_error = L10n.text("runtime.scripts.ui.deploy_geometry.0049.01") % [CardHelpers.cn(id), CardHelpers.cn(other_id)]
 			return false
 	if GameDB.type_for(id) == GameDB.TYPE_BUILDING and not deployment_path_is_open(id, center, moving_index):
-		_last_placement_error = "%s 会封闭核心基地通往战场的道路。" % CardHelpers.cn(id)
+		_last_placement_error = L10n.text("runtime.scripts.ui.deploy_geometry.0052.01") % CardHelpers.cn(id)
 		return false
 	return true
 

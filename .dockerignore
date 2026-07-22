@@ -1,0 +1,6 @@
+**
+!services/
+!services/Dockerfile
+!services/ghost_api_server.py
+!data/
+!data/*.json

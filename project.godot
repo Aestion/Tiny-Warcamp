@@ -15,6 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Tiny Warcamp"
+config/version="0.3.1"
 run/main_scene="res://scenes/main/main.tscn"
 config/features=PackedStringArray("4.6")
 config/icon="res://icon.svg"
@@ -26,6 +27,11 @@ PlatformServices="*res://scripts/platform/platform_services.gd"
 ProfileService="*res://scripts/profile/profile_service.gd"
 SaveService="*res://scripts/save/save_service.gd"
 SnapshotService="*res://scripts/snapshot/snapshot_service.gd"
+MetaProgression="*res://scripts/meta/meta_progression.gd"
+LocalizationService="*res://scripts/localization/localization_service.gd"
+SettingsService="*res://scripts/settings/settings_service.gd"
+GhostMatchService="*res://scripts/network/ghost_match_service.gd"
+AudioFeedback="*res://scripts/audio/audio_feedback.gd"
 
 [display]
 
@@ -33,11 +39,16 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/gut/plugin.cfg", "res://addons/godot_mcp/plugin.cfg")
+
+[network]
+
+ghost_api_base_url=""
+ghost_api_token=""
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/gut/plugin.cfg")

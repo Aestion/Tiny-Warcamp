@@ -12,14 +12,17 @@ var is_dead := false
 var actor_texture: Texture2D
 var spawn_id := 0
 var shield: int = 0
+var armor: int = 0
 var damage_reduction: float = 0.0
 var stun_timer: float = 0.0
 var _knockback_vel: Vector2 = Vector2.ZERO
 var _knockback_time: float = 0.0
 var _attack_count: int = 0
-var _charged: bool = false
 var _slow_timer := 0.0
 var _slow_factor := 1.0
+var wound_timer := 0.0
+var wound_reduction := 0.0
+var can_receive_support := true
 var battle_scene: Node = null
 const SHIELD_CAP_RATIO := 0.3
 
@@ -50,7 +53,8 @@ func setup(actor_team: int, actor_max_hp: int, texture: Texture2D) -> void:
 func take_damage(amount: int) -> void:
 	if is_dead:
 		return
-	var reduced := int(round(float(amount) * (1.0 - damage_reduction)))
+	var armor_reduction := float(armor) / float(armor + 30) if armor > 0 else 0.0
+	var reduced := maxi(1, int(round(float(amount) * (1.0 - armor_reduction) * (1.0 - damage_reduction))))
 	var absorbed := mini(reduced, shield)
 	shield -= absorbed
 	var remaining := reduced - absorbed
@@ -63,14 +67,23 @@ func take_damage(amount: int) -> void:
 	if hp <= 0:
 		die()
 
-func receive_heal(amount: int) -> void:
-	if is_dead:
-		return
-	var gained := mini(amount, max_hp - hp)
-	hp = min(hp + amount, max_hp)
+func receive_heal(amount: int) -> int:
+	if is_dead or not can_receive_support or amount <= 0:
+		return 0
+	var effective_amount := maxi(0, int(round(float(amount) * (1.0 - wound_reduction))))
+	var gained := mini(effective_amount, max_hp - hp)
+	hp = min(hp + effective_amount, max_hp)
 	_update_health_bar()
 	if gained > 0 and battle_scene and battle_scene.has_method("_record_heal"):
 		battle_scene._record_heal(team, gained)
+	return gained
+
+
+func apply_wound(reduction: float, duration: float) -> void:
+	if is_dead:
+		return
+	wound_reduction = maxf(wound_reduction, clampf(reduction, 0.0, 0.95))
+	wound_timer = maxf(wound_timer, duration)
 
 func apply_stun(duration: float) -> void:
 	if is_dead:
@@ -84,7 +97,7 @@ func apply_knockback(dir_dist: Vector2, duration: float) -> void:
 	_knockback_time = duration
 
 func apply_shield(amount: int) -> void:
-	if is_dead:
+	if is_dead or not can_receive_support:
 		return
 	shield = mini(shield + amount, int(max_hp * SHIELD_CAP_RATIO))
 
@@ -101,13 +114,20 @@ func _tick_status(delta: float) -> void:
 		_slow_timer = maxf(_slow_timer - delta, 0.0)
 		if _slow_timer <= 0.0:
 			_slow_factor = 1.0
+	if wound_timer > 0.0:
+		wound_timer = maxf(wound_timer - delta, 0.0)
+		if wound_timer <= 0.0:
+			wound_reduction = 0.0
 	if _knockback_time > 0.0:
 		_knockback_time = maxf(_knockback_time - delta, 0.0)
 		var step: Vector2 = _knockback_vel * delta
+		var desired_position := global_position + step
 		if battle_scene and battle_scene.has_method("constrain_to_walkable"):
-			global_position = battle_scene.constrain_to_walkable(global_position, global_position + step)
+			desired_position = battle_scene.constrain_to_walkable(global_position, desired_position, self)
+		if battle_scene and battle_scene.has_method("propose_actor_move"):
+			battle_scene.propose_actor_move(self, desired_position)
 		else:
-			global_position += step
+			global_position = desired_position
 		if _knockback_time <= 0.0:
 			_knockback_vel = Vector2.ZERO
 
@@ -151,6 +171,8 @@ func _update_draw_order() -> void:
 	z_index = int(global_position.y)
 
 func _flash_hit() -> void:
+	if has_node("/root/SettingsService") and bool(get_node("/root/SettingsService").get_value("reduce_flashes", false)):
+		return
 	if not sprite:
 		return
 	sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)

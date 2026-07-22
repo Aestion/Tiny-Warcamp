@@ -34,7 +34,7 @@ position = Vector2(90, 360)
 position = Vector2(1190, 360)
 
 [node name="BattleTimer" type="Timer" parent="."]
-wait_time = 55.0
+wait_time = 90.0
 one_shot = true
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]

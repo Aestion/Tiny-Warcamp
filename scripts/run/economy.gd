@@ -1,18 +1,17 @@
 class_name Economy
 extends RefCounted
 
-# 连胜奖金：2 连胜 +1，3 连胜及以上 +2。
-static func streak_bonus(streak: int) -> int:
-	if streak < 2:
-		return 0
-	if streak == 2:
-		return 1
-	return 2
 
-# 回合收入 = 基础(5 + min(轮,5)) + 胜场 + (3 if 胜) + 连胜奖金。
-static func income_for_round(round_index: int, wins: int, streak: int, won: bool) -> int:
-	var income := 5 + mini(round_index, 5) + wins
-	if won:
-		income += 3
-	income += streak_bonus(streak)
+static func base_income_for_battle(battle_index: int) -> int:
+	if battle_index <= 3:
+		return GameDB.rule_int("economy", "income_battles_1_3", 6)
+	if battle_index <= 7:
+		return GameDB.rule_int("economy", "income_battles_4_7", 7)
+	return GameDB.rule_int("economy", "income_battles_8_plus", 8)
+
+
+static func income_for_battle(battle_index: int, player_won: bool) -> int:
+	var income := base_income_for_battle(maxi(1, battle_index))
+	if player_won:
+		income += GameDB.rule_int("economy", "win_bonus", 1)
 	return income

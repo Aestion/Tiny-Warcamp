@@ -1,0 +1,533 @@
+{
+  "greenfields": {
+    "name": "@loc:data.theaters.greenfields.name",
+    "subtitle": "@loc:data.theaters.greenfields.subtitle",
+    "map_version": 2,
+    "background": "res://art/tiny_swords/maps/theater_open_plains.png",
+    "battle_rect": {
+      "x": 42,
+      "y": 92,
+      "w": 1196,
+      "h": 548
+    },
+    "blue_deploy_rect": {
+      "x": 210,
+      "y": 164,
+      "w": 350,
+      "h": 380
+    },
+    "red_deploy_rect": {
+      "x": 720,
+      "y": 164,
+      "w": 350,
+      "h": 380
+    },
+    "blue_core": {
+      "x": 112,
+      "y": 384
+    },
+    "red_core": {
+      "x": 1168,
+      "y": 384
+    },
+    "static_obstacles": [],
+    "lanes": {
+      "left": {
+        "name": "@loc:data.theaters.greenfields.lanes.left.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.0
+          },
+          {
+            "x": 1.0,
+            "y": 0.0
+          },
+          {
+            "x": 1.0,
+            "y": 0.333
+          },
+          {
+            "x": 0.0,
+            "y": 0.333
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.18
+          },
+          {
+            "x": 0.36,
+            "y": 0.22
+          },
+          {
+            "x": 0.66,
+            "y": 0.17
+          },
+          {
+            "x": 0.92,
+            "y": 0.22
+          }
+        ]
+      },
+      "middle": {
+        "name": "@loc:data.theaters.greenfields.lanes.middle.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.333
+          },
+          {
+            "x": 1.0,
+            "y": 0.333
+          },
+          {
+            "x": 1.0,
+            "y": 0.667
+          },
+          {
+            "x": 0.0,
+            "y": 0.667
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.5
+          },
+          {
+            "x": 0.34,
+            "y": 0.47
+          },
+          {
+            "x": 0.65,
+            "y": 0.53
+          },
+          {
+            "x": 0.92,
+            "y": 0.5
+          }
+        ]
+      },
+      "right": {
+        "name": "@loc:data.theaters.greenfields.lanes.right.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.667
+          },
+          {
+            "x": 1.0,
+            "y": 0.667
+          },
+          {
+            "x": 1.0,
+            "y": 1.0
+          },
+          {
+            "x": 0.0,
+            "y": 1.0
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.82
+          },
+          {
+            "x": 0.36,
+            "y": 0.77
+          },
+          {
+            "x": 0.66,
+            "y": 0.84
+          },
+          {
+            "x": 0.92,
+            "y": 0.78
+          }
+        ]
+      }
+    }
+  },
+  "riverlands": {
+    "name": "@loc:data.theaters.riverlands.name",
+    "subtitle": "@loc:data.theaters.riverlands.subtitle",
+    "map_version": 2,
+    "background": "res://art/tiny_swords/maps/theater_twin_bridges.png",
+    "battle_rect": {
+      "x": 42,
+      "y": 92,
+      "w": 1196,
+      "h": 548
+    },
+    "blue_deploy_rect": {
+      "x": 198,
+      "y": 160,
+      "w": 350,
+      "h": 388
+    },
+    "red_deploy_rect": {
+      "x": 732,
+      "y": 160,
+      "w": 350,
+      "h": 388
+    },
+    "blue_core": {
+      "x": 112,
+      "y": 384
+    },
+    "red_core": {
+      "x": 1168,
+      "y": 384
+    },
+    "static_obstacles": [
+      {
+        "x": 566,
+        "y": 92,
+        "w": 148,
+        "h": 98,
+        "kind": "water"
+      },
+      {
+        "x": 566,
+        "y": 254,
+        "w": 148,
+        "h": 200,
+        "kind": "water"
+      },
+      {
+        "x": 566,
+        "y": 518,
+        "w": 148,
+        "h": 122,
+        "kind": "water"
+      }
+    ],
+    "lanes": {
+      "left": {
+        "name": "@loc:data.theaters.riverlands.lanes.left.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.0
+          },
+          {
+            "x": 1.0,
+            "y": 0.0
+          },
+          {
+            "x": 1.0,
+            "y": 0.333
+          },
+          {
+            "x": 0.0,
+            "y": 0.333
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.2
+          },
+          {
+            "x": 0.38,
+            "y": 0.24
+          },
+          {
+            "x": 0.5,
+            "y": 0.24
+          },
+          {
+            "x": 0.72,
+            "y": 0.2
+          },
+          {
+            "x": 0.92,
+            "y": 0.22
+          }
+        ]
+      },
+      "middle": {
+        "name": "@loc:data.theaters.riverlands.lanes.middle.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.333
+          },
+          {
+            "x": 1.0,
+            "y": 0.333
+          },
+          {
+            "x": 1.0,
+            "y": 0.667
+          },
+          {
+            "x": 0.0,
+            "y": 0.667
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.5
+          },
+          {
+            "x": 0.34,
+            "y": 0.3
+          },
+          {
+            "x": 0.5,
+            "y": 0.24
+          },
+          {
+            "x": 0.68,
+            "y": 0.46
+          },
+          {
+            "x": 0.92,
+            "y": 0.5
+          }
+        ]
+      },
+      "right": {
+        "name": "@loc:data.theaters.riverlands.lanes.right.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.667
+          },
+          {
+            "x": 1.0,
+            "y": 0.667
+          },
+          {
+            "x": 1.0,
+            "y": 1.0
+          },
+          {
+            "x": 0.0,
+            "y": 1.0
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.8
+          },
+          {
+            "x": 0.38,
+            "y": 0.76
+          },
+          {
+            "x": 0.5,
+            "y": 0.76
+          },
+          {
+            "x": 0.72,
+            "y": 0.8
+          },
+          {
+            "x": 0.92,
+            "y": 0.78
+          }
+        ]
+      }
+    }
+  },
+  "highlands": {
+    "name": "@loc:data.theaters.highlands.name",
+    "subtitle": "@loc:data.theaters.highlands.subtitle",
+    "map_version": 2,
+    "background": "res://art/tiny_swords/maps/theater_ruined_pass.png",
+    "battle_rect": {
+      "x": 42,
+      "y": 92,
+      "w": 1196,
+      "h": 548
+    },
+    "blue_deploy_rect": {
+      "x": 205,
+      "y": 150,
+      "w": 344,
+      "h": 400
+    },
+    "red_deploy_rect": {
+      "x": 731,
+      "y": 150,
+      "w": 344,
+      "h": 400
+    },
+    "blue_core": {
+      "x": 112,
+      "y": 384
+    },
+    "red_core": {
+      "x": 1168,
+      "y": 384
+    },
+    "static_obstacles": [
+      {
+        "x": 552,
+        "y": 92,
+        "w": 88,
+        "h": 176,
+        "kind": "ruin"
+      },
+      {
+        "x": 640,
+        "y": 188,
+        "w": 102,
+        "h": 88,
+        "kind": "ruin"
+      },
+      {
+        "x": 574,
+        "y": 444,
+        "w": 112,
+        "h": 196,
+        "kind": "ruin"
+      },
+      {
+        "x": 686,
+        "y": 420,
+        "w": 72,
+        "h": 96,
+        "kind": "ruin"
+      }
+    ],
+    "lanes": {
+      "left": {
+        "name": "@loc:data.theaters.highlands.lanes.left.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.0
+          },
+          {
+            "x": 1.0,
+            "y": 0.0
+          },
+          {
+            "x": 1.0,
+            "y": 0.36
+          },
+          {
+            "x": 0.0,
+            "y": 0.36
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.2
+          },
+          {
+            "x": 0.4,
+            "y": 0.32
+          },
+          {
+            "x": 0.54,
+            "y": 0.35
+          },
+          {
+            "x": 0.72,
+            "y": 0.24
+          },
+          {
+            "x": 0.92,
+            "y": 0.2
+          }
+        ]
+      },
+      "middle": {
+        "name": "@loc:data.theaters.highlands.lanes.middle.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.36
+          },
+          {
+            "x": 1.0,
+            "y": 0.36
+          },
+          {
+            "x": 1.0,
+            "y": 0.64
+          },
+          {
+            "x": 0.0,
+            "y": 0.64
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.5
+          },
+          {
+            "x": 0.38,
+            "y": 0.5
+          },
+          {
+            "x": 0.5,
+            "y": 0.54
+          },
+          {
+            "x": 0.68,
+            "y": 0.48
+          },
+          {
+            "x": 0.92,
+            "y": 0.5
+          }
+        ]
+      },
+      "right": {
+        "name": "@loc:data.theaters.highlands.lanes.right.name",
+        "polygon": [
+          {
+            "x": 0.0,
+            "y": 0.64
+          },
+          {
+            "x": 1.0,
+            "y": 0.64
+          },
+          {
+            "x": 1.0,
+            "y": 1.0
+          },
+          {
+            "x": 0.0,
+            "y": 1.0
+          }
+        ],
+        "route": [
+          {
+            "x": 0.08,
+            "y": 0.82
+          },
+          {
+            "x": 0.36,
+            "y": 0.7
+          },
+          {
+            "x": 0.52,
+            "y": 0.64
+          },
+          {
+            "x": 0.74,
+            "y": 0.76
+          },
+          {
+            "x": 0.92,
+            "y": 0.8
+          }
+        ]
+      }
+    }
+  }
+}

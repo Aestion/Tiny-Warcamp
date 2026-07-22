@@ -14,5 +14,14 @@
   {"a":"banner","b":"banner_mat","result":"war_banner"},
   {"a":"monastery","b":"medicine","result":"great_monastery"},
   {"a":"house","b":"stone","result":"house_ii"},
-  {"a":"house_ii","b":"stone","result":"house_iii"}
+  {"a":"house_ii","b":"stone","result":"house_iii"},
+  {"a":"pawn","b":"blade","result":"axeman"},
+  {"a":"warrior","b":"armor","result":"heavy_guard"},
+  {"a":"archer","b":"medicine","result":"field_medic"},
+  {"a":"lancer","b":"blade","result":"reaper_lancer"},
+  {"a":"monk","b":"banner_mat","result":"war_monk"},
+  {"a":"tower","b":"stone","result":"cannon_tower"},
+  {"a":"barracks","b":"banner_mat","result":"assault_barracks"},
+  {"a":"banner","b":"medicine","result":"holy_banner"},
+  {"a":"monastery","b":"armor","result":"shield_monastery"}
 ]

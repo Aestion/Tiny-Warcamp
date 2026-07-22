@@ -1,0 +1,436 @@
+{
+  "schema_version": 3,
+  "tutorial": [
+    {
+      "id": "tutorial_rows",
+      "title": "@loc:data.long_term_content.tutorial.tutorial_rows.title",
+      "objective": "@loc:data.long_term_content.tutorial.tutorial_rows.objective",
+      "action_label": "@loc:data.long_term_content.tutorial.tutorial_rows.action_label",
+      "required_action": "move_ranged_to_backline",
+      "success_condition": "backline_survives_first_contact",
+      "max_player_actions": 1,
+      "prep_entries": [
+        {
+          "id": "shield_guard",
+          "deployed": true,
+          "pos": {
+            "x": 0.72,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "marksman",
+          "deployed": true,
+          "pos": {
+            "x": 0.62,
+            "y": 0.5
+          }
+        }
+      ],
+      "player_entries": [
+        {
+          "id": "shield_guard",
+          "pos": {
+            "x": 0.72,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "marksman",
+          "pos": {
+            "x": 0.3,
+            "y": 0.5
+          }
+        }
+      ],
+      "enemy_entries": [
+        {
+          "id": "warrior_ii",
+          "pos": {
+            "x": 0.35,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "archer",
+          "pos": {
+            "x": 0.7,
+            "y": 0.5
+          }
+        }
+      ],
+      "reward_medals": 1
+    },
+    {
+      "id": "tutorial_ranges",
+      "title": "@loc:data.long_term_content.tutorial.tutorial_ranges.title",
+      "objective": "@loc:data.long_term_content.tutorial.tutorial_ranges.objective",
+      "action_label": "@loc:data.long_term_content.tutorial.tutorial_ranges.action_label",
+      "required_action": "overlap_defense_and_range",
+      "success_condition": "tower_deals_damage_while_guard_holds",
+      "max_player_actions": 1,
+      "prep_entries": [
+        {
+          "id": "shield_guard",
+          "deployed": true,
+          "pos": {
+            "x": 0.68,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "arrow_tower",
+          "deployed": true,
+          "pos": {
+            "x": 0.36,
+            "y": 0.2
+          }
+        },
+        {
+          "id": "archer",
+          "deployed": true,
+          "pos": {
+            "x": 0.28,
+            "y": 0.68
+          }
+        }
+      ],
+      "player_entries": [
+        {
+          "id": "shield_guard",
+          "pos": {
+            "x": 0.68,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "arrow_tower",
+          "pos": {
+            "x": 0.36,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "archer",
+          "pos": {
+            "x": 0.28,
+            "y": 0.68
+          }
+        }
+      ],
+      "enemy_entries": [
+        {
+          "id": "warrior",
+          "pos": {
+            "x": 0.42,
+            "y": 0.42
+          }
+        },
+        {
+          "id": "warrior",
+          "pos": {
+            "x": 0.42,
+            "y": 0.62
+          }
+        }
+      ],
+      "reward_medals": 1
+    },
+    {
+      "id": "tutorial_recipe",
+      "title": "@loc:data.long_term_content.tutorial.tutorial_recipe.title",
+      "objective": "@loc:data.long_term_content.tutorial.tutorial_recipe.objective",
+      "action_label": "@loc:data.long_term_content.tutorial.tutorial_recipe.action_label",
+      "required_action": "combine_recipe",
+      "success_condition": "combined_unit_enters_battle",
+      "max_player_actions": 1,
+      "prep_entries": [
+        {
+          "id": "pawn",
+          "deployed": true,
+          "pos": {
+            "x": 0.64,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "pawn",
+          "deployed": false,
+          "pos": {
+            "x": -1.0,
+            "y": -1.0
+          }
+        },
+        {
+          "id": "archer",
+          "deployed": true,
+          "pos": {
+            "x": 0.34,
+            "y": 0.5
+          }
+        }
+      ],
+      "player_entries": [
+        {
+          "id": "pawn_ii",
+          "pos": {
+            "x": 0.64,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "archer",
+          "pos": {
+            "x": 0.34,
+            "y": 0.5
+          }
+        }
+      ],
+      "enemy_entries": [
+        {
+          "id": "pawn",
+          "pos": {
+            "x": 0.42,
+            "y": 0.42
+          }
+        },
+        {
+          "id": "pawn",
+          "pos": {
+            "x": 0.42,
+            "y": 0.62
+          }
+        }
+      ],
+      "reward_medals": 1
+    },
+    {
+      "id": "tutorial_intel",
+      "title": "@loc:data.long_term_content.tutorial.tutorial_intel.title",
+      "objective": "@loc:data.long_term_content.tutorial.tutorial_intel.objective",
+      "action_label": "@loc:data.long_term_content.tutorial.tutorial_intel.action_label",
+      "required_action": "scout_one_lane",
+      "success_condition": "scouted_threat_is_countered",
+      "max_player_actions": 1,
+      "prep_scout_tokens": 1,
+      "prep_entries": [
+        {
+          "id": "shield_guard",
+          "deployed": true,
+          "pos": {
+            "x": 0.7,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "marksman",
+          "deployed": true,
+          "pos": {
+            "x": 0.3,
+            "y": 0.3
+          }
+        },
+        {
+          "id": "monk",
+          "deployed": true,
+          "pos": {
+            "x": 0.28,
+            "y": 0.68
+          }
+        }
+      ],
+      "player_entries": [
+        {
+          "id": "shield_guard",
+          "pos": {
+            "x": 0.7,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "marksman",
+          "pos": {
+            "x": 0.3,
+            "y": 0.3
+          }
+        },
+        {
+          "id": "monk",
+          "pos": {
+            "x": 0.28,
+            "y": 0.68
+          }
+        }
+      ],
+      "enemy_entries": [
+        {
+          "id": "lancer",
+          "pos": {
+            "x": 0.38,
+            "y": 0.5
+          }
+        },
+        {
+          "id": "warrior",
+          "pos": {
+            "x": 0.48,
+            "y": 0.3
+          }
+        }
+      ],
+      "reward_medals": 1
+    },
+    {
+      "id": "tutorial_core",
+      "title": "@loc:data.long_term_content.tutorial.tutorial_core.title",
+      "objective": "@loc:data.long_term_content.tutorial.tutorial_core.objective",
+      "action_label": "@loc:data.long_term_content.tutorial.tutorial_core.action_label",
+      "required_action": "open_lane_decapitation",
+      "success_condition": "enemy_core_takes_damage",
+      "max_player_actions": 1,
+      "prep_entries": [
+        {
+          "id": "heavy_cavalry",
+          "deployed": true,
+          "pos": {
+            "x": 0.56,
+            "y": 0.46
+          }
+        },
+        {
+          "id": "lancer_ii",
+          "deployed": true,
+          "pos": {
+            "x": 0.54,
+            "y": 0.64
+          }
+        },
+        {
+          "id": "marksman",
+          "deployed": true,
+          "pos": {
+            "x": 0.3,
+            "y": 0.5
+          }
+        }
+      ],
+      "player_entries": [
+        {
+          "id": "heavy_cavalry",
+          "pos": {
+            "x": 0.76,
+            "y": 0.2
+          }
+        },
+        {
+          "id": "lancer_ii",
+          "pos": {
+            "x": 0.68,
+            "y": 0.76
+          }
+        },
+        {
+          "id": "marksman",
+          "pos": {
+            "x": 0.3,
+            "y": 0.5
+          }
+        }
+      ],
+      "enemy_entries": [
+        {
+          "id": "heavy_guard",
+          "pos": {
+            "x": 0.52,
+            "y": 0.52
+          }
+        },
+        {
+          "id": "arrow_tower",
+          "pos": {
+            "x": 0.66,
+            "y": 0.56
+          }
+        }
+      ],
+      "reward_medals": 2
+    }
+  ],
+  "achievements": [
+    {
+      "id": "first_campaign",
+      "title": "@loc:data.long_term_content.achievements.first_campaign.title",
+      "condition": "won && wins>=8",
+      "medals": 5
+    },
+    {
+      "id": "high_morale",
+      "title": "@loc:data.long_term_content.achievements.high_morale.title",
+      "condition": "won && morale>=3",
+      "medals": 4
+    },
+    {
+      "id": "battle_analyst",
+      "title": "@loc:data.long_term_content.achievements.battle_analyst.title",
+      "condition": "reports_viewed>=5 && replays_viewed>=1",
+      "medals": 4
+    },
+    {
+      "id": "three_fronts",
+      "title": "@loc:data.long_term_content.achievements.three_fronts.title",
+      "condition": "cleared_theaters>=3",
+      "medals": 6
+    },
+    {
+      "id": "master_of_recipes",
+      "title": "@loc:data.long_term_content.achievements.master_of_recipes.title",
+      "condition": "recipes>=10",
+      "medals": 4
+    },
+    {
+      "id": "endless_pioneer",
+      "title": "@loc:data.long_term_content.achievements.endless_pioneer.title",
+      "condition": "endless_wins>=15",
+      "medals": 5
+    }
+  ],
+  "meta_rewards": {
+    "unlock_catalog": [
+      {"id":"recon_corps","kind":"doctrine","cost":6,"title":"@loc:data.doctrines.doctrines.recon_corps.name"},
+      {"id":"levy_corps","kind":"doctrine","cost":6,"title":"@loc:data.doctrines.doctrines.levy_corps.name"},
+      {"id":"engineer_corps","kind":"doctrine","cost":8,"title":"@loc:data.doctrines.doctrines.engineer_corps.name"},
+      {"id":"challenge","kind":"mode","cost":8,"title":"@loc:meta.unlock.challenge"},
+      {"id":"daily","kind":"mode","cost":4,"title":"@loc:meta.unlock.daily"},
+      {"id":"endless","kind":"mode","cost":0,"prerequisite":"first_campaign","title":"@loc:meta.unlock.endless"},
+      {"id":"blue_banner_trim","kind":"cosmetic","cost":3,"title":"@loc:meta.unlock.blue_banner_trim"},
+      {"id":"red_banner_trim","kind":"cosmetic","cost":3,"title":"@loc:meta.unlock.red_banner_trim"},
+      {"id":"report_seal","kind":"cosmetic","cost":5,"title":"@loc:meta.unlock.report_seal"}
+    ]
+  },
+  "challenge_modifiers": [
+    {
+      "id": "enemy_core_plus_20",
+      "title": "@loc:data.long_term_content.challenge_modifiers.enemy_core_plus_20.title",
+      "description": "@loc:data.long_term_content.challenge_modifiers.enemy_core_plus_20.description",
+      "medal_multiplier": 1.25
+    },
+    {
+      "id": "shop_limited",
+      "title": "@loc:data.long_term_content.challenge_modifiers.shop_limited.title",
+      "description": "@loc:data.long_term_content.challenge_modifiers.shop_limited.description",
+      "medal_multiplier": 1.15
+    },
+    {
+      "id": "no_house",
+      "title": "@loc:data.long_term_content.challenge_modifiers.no_house.title",
+      "description": "@loc:data.long_term_content.challenge_modifiers.no_house.description",
+      "medal_multiplier": 1.2
+    }
+  ],
+  "season": {
+    "id": "season_0",
+    "title": "@loc:data.long_term_content.season.title",
+    "active": true,
+    "reset_leaderboard": true
+  }
+}

@@ -2,7 +2,11 @@ class_name BattleNavGrid
 extends RefCounted
 
 # 战斗阶段寻路网格（建筑动态阻挡专用，方案 B / P1）。
-# 网格是寻路数据结构，不是移动网格——单位仍连续移动；本类只管「哪里被建筑挡住」+「绕路 A*」。
+# 网格是寻路数据结构，不是移动网格--单位仍连续移动；本类只管「哪里被建筑挡住」+「绕路 A*」。
+# A* 用 Godot 内置 AStar2D（C++ 实现，确定性）：自研 GDScript A*（线性扫描 open list）
+# 在 ~20 单位下单次 ~3-6ms，开战瞬间集中寻路导致严重卡顿；AStar2D 单次 <0.2ms。
+# 确定性：AStar2D 同输入同输出（C++ 确定性算法），满足 P1-6 确定性要求。
+# spec 第 108 行已预留「若卡再优化」；AStar2D 非 spec 禁用的 NavigationAgent2D。
 # 详见 docs/superpowers/specs/2026-07-06-p1-battle-navigation-design.md
 
 var _origin: Vector2
@@ -10,6 +14,10 @@ var _cell_size: float
 var cols: int
 var rows: int
 var _blocked: Array  # _blocked[col][row] -> bool
+var _astar: AStar2D = null
+
+const _DIRS_ORTHO: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const _DIRS_DIAG: Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
 
 
 func _init(battle_rect: Rect2, cell_size: float) -> void:
@@ -45,6 +53,10 @@ func is_cell_blocked(cell: Vector2i) -> bool:
 	return _blocked[cell.x][cell.y]
 
 
+func _in_bounds(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < cols and cell.y < rows
+
+
 # padding = 额外阻塞的格数（每侧），默认 1 格（D8：建筑 +1 格安全边，避免单位贴边卡缝）
 func mark_blocked_rect(rect: Rect2, padding := 1) -> void:
 	var grown := rect.grow(float(padding) * _cell_size)
@@ -74,112 +86,151 @@ func _cell_intersects_circle(cell: Vector2i, center: Vector2, radius: float) -> 
 	return center.distance_to(closest) <= radius
 
 
-# 8-connected A*，确定性 tie-break：f → h → cell 坐标。返回路径点（世界坐标，不含起点，含目标格中心）。
-# 无路或同格返回 []。
-const _DIRS_ORTHO: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-const _DIRS_DIAG: Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
+# 所有 mark_blocked_* 完成后调用：把非阻塞格 add_point + 8 连通（对角禁切角）。
+# 战中建筑不动，网格静态，finalize 只跑一次。
+func finalize() -> void:
+	_astar = AStar2D.new()
+	for x in cols:
+		for y in rows:
+			if not _blocked[x][y]:
+				_astar.add_point(_cell_id(Vector2i(x, y)), cell_to_world(Vector2i(x, y)))
+	for x in cols:
+		for y in rows:
+			if _blocked[x][y]:
+				continue
+			var c := Vector2i(x, y)
+			for d in _DIRS_ORTHO:
+				var n: Vector2i = c + d
+				if _in_bounds(n) and not _blocked[n.x][n.y]:
+					_astar.connect_points(_cell_id(c), _cell_id(n))
+			for d in _DIRS_DIAG:
+				var n: Vector2i = c + d
+				if not _in_bounds(n) or _blocked[n.x][n.y]:
+					continue
+				# 禁止切角：两个正交邻居都必须可通行
+				if _blocked[c.x][n.y] or _blocked[n.x][c.y]:
+					continue
+				_astar.connect_points(_cell_id(c), _cell_id(n))
 
 
+func _cell_id(cell: Vector2i) -> int:
+	return cell.x * rows + cell.y
+
+
+# 返回路径点（世界坐标，不含正常起点，含目标格中心）。无路或同格返回 []。
 func find_path(from: Vector2, to: Vector2) -> Array[Vector2]:
-	var start := world_to_cell(from)
+	if _astar == null:
+		finalize()
+	var raw_start := world_to_cell(from)
+	var start := _walkable_start_cell(from, to)
 	var goal := world_to_cell(to)
-	if start == goal or is_cell_blocked(goal):
+	if start.x < 0:
 		return []
-	var came_from: Dictionary = {}
-	var g_score: Dictionary = {start: 0.0}
-	var closed: Dictionary = {}
-	var open: Array[Vector2i] = [start]
-	var in_open: Dictionary = {start: true}
-	while not open.is_empty():
-		var best_idx := 0
-		for i in range(1, open.size()):
-			if _better(open[i], open[best_idx], goal, g_score):
-				best_idx = i
-		var current: Vector2i = open[best_idx]
-		if current == goal:
-			return _reconstruct_path(came_from, current)
-		open.remove_at(best_idx)
-		in_open.erase(current)
-		closed[current] = true
-		for d in _DIRS_ORTHO:
-			var n: Vector2i = current + d
-			if is_cell_blocked(n) or closed.has(n):
-				continue
-			_relax(current, n, 1.0, came_from, g_score, open, in_open)
-		for d in _DIRS_DIAG:
-			var n: Vector2i = current + d
-			if is_cell_blocked(n) or closed.has(n):
-				continue
-			# 禁止切角：两个正交邻居都必须可通行
-			if is_cell_blocked(Vector2i(current.x, n.y)) or is_cell_blocked(Vector2i(n.x, current.y)):
-				continue
-			_relax(current, n, sqrt(2.0), came_from, g_score, open, in_open)
-	return []
+	if start == goal:
+		return []
+	if not _astar.has_point(_cell_id(start)) or not _astar.has_point(_cell_id(goal)):
+		return []
+	var ids: Array = _astar.get_id_path(_cell_id(start), _cell_id(goal))
+	if ids.size() < 2:
+		return []
+	var path: Array[Vector2] = []
+	# 单位可能在建筑实体外、却处于建筑的导航安全边格内。此时把解析出的
+	# 可走起点作为第一个路点，确保单位从障碍同侧离开，而不是直穿障碍。
+	var first_index := 0 if raw_start != start else 1
+	for i in range(first_index, ids.size()):
+		path.append(_astar.get_point_position(int(ids[i])))
+	return path
 
 
 func is_reachable(from: Vector2, to: Vector2) -> bool:
-	return not find_path(from, to).is_empty()
-
-
-# 寻路距离（世界单位，cell 中心到 cell 中心的路径段之和）。
-# 同格=0；目标格被障碍占用（如建筑，可达邻接）= 直线距离兜底；真正无路（被封死）= INF。
-func path_distance(from: Vector2, to: Vector2) -> float:
-	var start := world_to_cell(from)
+	if _astar == null:
+		finalize()
+	var start := _walkable_start_cell(from, to)
 	var goal := world_to_cell(to)
+	if start.x < 0 or not _astar.has_point(_cell_id(goal)):
+		return false
 	if start == goal:
-		return 0.0
+		return true
+	var ids: Array = _astar.get_id_path(_cell_id(start), _cell_id(goal))
+	return ids.size() >= 2
+
+
+func _walkable_start_cell(from: Vector2, toward: Vector2) -> Vector2i:
+	var raw := world_to_cell(from)
+	if _in_bounds(raw) and not is_cell_blocked(raw):
+		return raw
+	var origin := Vector2i(clampi(raw.x, 0, cols - 1), clampi(raw.y, 0, rows - 1))
+	for radius in range(1, maxi(cols, rows) + 1):
+		var best := Vector2i(-1, -1)
+		var best_from_distance := INF
+		var best_toward_distance := INF
+		var best_id := 9223372036854775807
+		for x in range(origin.x - radius, origin.x + radius + 1):
+			for y in range(origin.y - radius, origin.y + radius + 1):
+				var candidate := Vector2i(x, y)
+				if maxi(absi(x - origin.x), absi(y - origin.y)) != radius:
+					continue
+				if not _in_bounds(candidate) or is_cell_blocked(candidate):
+					continue
+				var world := cell_to_world(candidate)
+				var from_distance := from.distance_squared_to(world)
+				var toward_distance := toward.distance_squared_to(world)
+				var candidate_id := _cell_id(candidate)
+				if from_distance < best_from_distance - 0.001 \
+				or (absf(from_distance - best_from_distance) <= 0.001 and toward_distance < best_toward_distance - 0.001) \
+				or (absf(from_distance - best_from_distance) <= 0.001 and absf(toward_distance - best_toward_distance) <= 0.001 and candidate_id < best_id):
+					best = candidate
+					best_from_distance = from_distance
+					best_toward_distance = toward_distance
+					best_id = candidate_id
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
+
+
+# 寻路距离（世界单位，包含实际起终点到 cell 中心的连续距离）。
+# 目标格被障碍占用时由上层选择建筑接近点；兼容旧调用时仍用直线距离兜底。
+# 网格整场战斗恒定（finalize 只建一次），故 (start_cell, goal_cell) -> 距离永久不变，
+# 用 _pd_cache 缓存。高频调用方（_select_best 每候选）大量命中。不破坏确定性（同输入同结果）。
+var _pd_cache: Dictionary = {}
+
+func path_distance(from: Vector2, to: Vector2) -> float:
+	if _astar == null:
+		finalize()
+	var raw_start := world_to_cell(from)
+	var start := _walkable_start_cell(from, to)
+	var goal := world_to_cell(to)
+	if start.x < 0:
+		return INF
+	if start == goal:
+		return from.distance_to(to)
 	if is_cell_blocked(goal):
 		return from.distance_to(to)
-	var path := find_path(from, to)
-	if path.is_empty():
+	var key := "%d,%d>%d,%d" % [start.x, start.y, goal.x, goal.y]
+	if not _astar.has_point(_cell_id(start)) or not _astar.has_point(_cell_id(goal)):
 		return INF
-	var total := 0.0
-	for i in range(1, path.size()):
-		total += Vector2(path[i - 1]).distance_to(Vector2(path[i]))
-	return total
-
-
-func _relax(current: Vector2i, neighbor: Vector2i, cost: float, came_from: Dictionary, g_score: Dictionary, open: Array[Vector2i], in_open: Dictionary) -> void:
-	var tentative: float = float(g_score[current]) + cost
-	if not g_score.has(neighbor) or tentative < float(g_score[neighbor]):
-		came_from[neighbor] = current
-		g_score[neighbor] = tentative
-		if not in_open.has(neighbor):
-			open.append(neighbor)
-			in_open[neighbor] = true
-
-
-func _better(c: Vector2i, ref: Vector2i, goal: Vector2i, g_score: Dictionary) -> bool:
-	var fc: float = float(g_score[c]) + _octile(c, goal)
-	var fr: float = float(g_score[ref]) + _octile(ref, goal)
-	if not is_equal_approx(fc, fr):
-		return fc < fr
-	var hc := _octile(c, goal)
-	var hr := _octile(ref, goal)
-	if not is_equal_approx(hc, hr):
-		return hc < hr
-	return _cell_lt(c, ref)
-
-
-func _octile(a: Vector2i, b: Vector2i) -> float:
-	var dx := absi(a.x - b.x)
-	var dy := absi(a.y - b.y)
-	return float(maxi(dx, dy)) + (sqrt(2.0) - 1.0) * float(mini(dx, dy))
-
-
-func _cell_lt(a: Vector2i, b: Vector2i) -> bool:
-	if a.x != b.x:
-		return a.x < b.x
-	return a.y < b.y
-
-
-func _reconstruct_path(came_from: Dictionary, goal: Vector2i) -> Array[Vector2]:
-	var cells: Array[Vector2i] = [goal]
-	var c: Vector2i = goal
-	while came_from.has(c):
-		c = came_from[c]
-		cells.push_front(c)
-	var path: Array[Vector2] = []
-	for i in range(1, cells.size()):
-		path.append(cell_to_world(cells[i]))
-	return path
+	var center_distance := 0.0
+	var next_center := Vector2.ZERO
+	if _pd_cache.has(key):
+		var cached = _pd_cache[key]
+		if cached is Dictionary:
+			center_distance = float(cached.get("center_distance", INF))
+			next_center = cached.get("next_center", Vector2.ZERO)
+		else:
+			return float(cached)
+	else:
+		var ids: Array = _astar.get_id_path(_cell_id(start), _cell_id(goal))
+		if ids.size() < 2:
+			_pd_cache[key] = INF
+			return INF
+		next_center = _astar.get_point_position(int(ids[1]))
+		var prev: Vector2 = _astar.get_point_position(int(ids[0]))
+		for i in range(1, ids.size()):
+			var point: Vector2 = _astar.get_point_position(int(ids[i]))
+			center_distance += prev.distance_to(point)
+			prev = point
+		_pd_cache[key] = {"center_distance": center_distance, "next_center": next_center}
+	var start_leg := from.distance_to(cell_to_world(start)) + center_distance
+	if raw_start == start:
+		start_leg = from.distance_to(next_center) + center_distance - cell_to_world(start).distance_to(next_center)
+	return start_leg + cell_to_world(goal).distance_to(to)
